@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@anthropic-ai/claude-code':
-        specifier: 2.1.334
-        version: 2.1.334
+        specifier: 2.1.335
+        version: 2.1.335
       '@mathjax/mathjax-newcm-font':
         specifier: 4.1.3
         version: 4.1.3
@@ -35,52 +35,52 @@ importers:
 
 packages:
 
-  '@anthropic-ai/claude-code-darwin-arm64@2.1.334':
-    resolution: {integrity: sha512-azMyWQtTR4f3I5rdlTHXu++Uj/4R0uW6hyZO/S1gD/b2EmTJAOb42wg9kD0ForO8kJJ7quGueTYv9s+sIDGUNw==}
+  '@anthropic-ai/claude-code-darwin-arm64@2.1.335':
+    resolution: {integrity: sha512-DBiIbh/DDEUCWSKaOJTl577ggE50INp9HDOezMsJhnZK04RdWJtE6oBbdW/XbHVgnog33ZCmtLLghPDbUnTzlg==}
     cpu: [arm64]
     os: [darwin]
 
-  '@anthropic-ai/claude-code-darwin-x64@2.1.334':
-    resolution: {integrity: sha512-qTPUABFnIlOutg+ZBZV7efU9CRpYxfj27aLEn/lkC7SGTZOexHZ9U6tM2MsYg2QveWo3HO4ubXtTQTdfUaqsuw==}
+  '@anthropic-ai/claude-code-darwin-x64@2.1.335':
+    resolution: {integrity: sha512-RCbfEyFUrC1LGRI38WsB5ZUVwmMY/E913UvcLgxbahPj3JwPx/+G4KakqhTAcLD6DHn2fpn0B4Nhn2qZh9uGGA==}
     cpu: [x64]
     os: [darwin]
 
-  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.334':
-    resolution: {integrity: sha512-/nexhNfS4K+UtLJn033H1rr1e8nwnk47XMu7yLpRgGB6/8tWoiKqqf6HWlDYBjVXFPVlo0DyOGbqJjnzMw3rdA==}
+  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.335':
+    resolution: {integrity: sha512-nyTbavqP5ANVtM1VYA1JCSY79Sfy2vY6X7Q0yfurHUtq8uyO1mSoiF03OivsK0NvWukw+oR5F3RZTovyni+8cA==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@anthropic-ai/claude-code-linux-arm64@2.1.334':
-    resolution: {integrity: sha512-usyLSi9ubwuQgJJTG6yJ0jJZ4V6eGT/13gBTf+eSch45BN6FuF/WbFxr4ZKlT6YWFOctwAm7YApglGWXHuIheQ==}
+  '@anthropic-ai/claude-code-linux-arm64@2.1.335':
+    resolution: {integrity: sha512-dyqTl643RJVO66EuzQVMmgQfJCb7ZEVQKj2uO/heWTiU4k2rwpefMcr8pJ/f32yxco6vJhxqtCzRnAYaqczU0g==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@anthropic-ai/claude-code-linux-x64-musl@2.1.334':
-    resolution: {integrity: sha512-yl1r5yCXkKHDez2KKizduMaQ/fw2N+zmK8bNxG5bzxiV968rZ+FbQrBRuBs/EOx+oTOEMt/Cn6sl2dj3n4JW+g==}
+  '@anthropic-ai/claude-code-linux-x64-musl@2.1.335':
+    resolution: {integrity: sha512-pQL3Kr5M+yHzVUbNfHxZ/bocwh7PkOKfApcMGb9aF+D/emAGR11itLEB/vQUyWpNd6Ri/HMqfIRGEs3tX02z8A==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@anthropic-ai/claude-code-linux-x64@2.1.334':
-    resolution: {integrity: sha512-yTE0god52MSUmvLiIasNaY2H3ZRaeP5Utdke0WhmmrZA4QrekCh8ZvzYCDRaYSBNFCwbsAOtz4i7cWrbQH5EHw==}
+  '@anthropic-ai/claude-code-linux-x64@2.1.335':
+    resolution: {integrity: sha512-HOLW4KEPmT7OkedzJgz3D1RnPgNvstmu1LIfZZy65sJR5o/ZP5DPLr4RpD5vu7CbtzBEeKTf8/4Db8ZC+MEavA==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@anthropic-ai/claude-code-win32-arm64@2.1.334':
-    resolution: {integrity: sha512-b9ziq1KlzU+xRVtxU0d3GffloGn451VKTt9jEjFy4/3Tptu9m39v1yqqAj9D0JNd/ed18bFHf35jsTV5mGRtVg==}
+  '@anthropic-ai/claude-code-win32-arm64@2.1.335':
+    resolution: {integrity: sha512-RQuo9DY9NINNl4z2mfyyjRkoyYfG+ORl9cDMvN7m+1/EH82kZ5KvMCnWh880uW88VpX6j/LhcK/jVUjCvSkbWQ==}
     cpu: [arm64]
     os: [win32]
 
-  '@anthropic-ai/claude-code-win32-x64@2.1.334':
-    resolution: {integrity: sha512-/hAjnTrT9cs5+J33ElJMArNXa/mL0oh+FrccrkkIiN62gPXpvfqi9zOGLmdiLq0sm6ObY6lT7+6UMuOdnPbD+Q==}
+  '@anthropic-ai/claude-code-win32-x64@2.1.335':
+    resolution: {integrity: sha512-nQ5A0XxYUw3CT4PevwWa1nr4fM43vs18kmfmLXEWJ4GANF5+U0g5+sSw2+a6hqGQb1/CFacukHVuuWEmdwjFKw==}
     cpu: [x64]
     os: [win32]
 
-  '@anthropic-ai/claude-code@2.1.334':
-    resolution: {integrity: sha512-yMCkuvXBNicF9La9cXZyo2J1Szz1tbiihk5Bu9bGf5+QkC+xvd7ECx5UEuHVFY/f8w+pVN90HRKyWYtyMZuHRw==}
+  '@anthropic-ai/claude-code@2.1.335':
+    resolution: {integrity: sha512-Qb50mxoSHSeRa9VURK2MSGXjPG6EhSwySz3pkE7+PpOpmLe0v9/PN1n45eNPruJfJK/oTcu3BsxWFuknr7MZEg==}
     engines: {node: '>=22.0.0'}
     hasBin: true
 
@@ -693,40 +693,40 @@ packages:
 
 snapshots:
 
-  '@anthropic-ai/claude-code-darwin-arm64@2.1.334':
+  '@anthropic-ai/claude-code-darwin-arm64@2.1.335':
     optional: true
 
-  '@anthropic-ai/claude-code-darwin-x64@2.1.334':
+  '@anthropic-ai/claude-code-darwin-x64@2.1.335':
     optional: true
 
-  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.334':
+  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.335':
     optional: true
 
-  '@anthropic-ai/claude-code-linux-arm64@2.1.334':
+  '@anthropic-ai/claude-code-linux-arm64@2.1.335':
     optional: true
 
-  '@anthropic-ai/claude-code-linux-x64-musl@2.1.334':
+  '@anthropic-ai/claude-code-linux-x64-musl@2.1.335':
     optional: true
 
-  '@anthropic-ai/claude-code-linux-x64@2.1.334':
+  '@anthropic-ai/claude-code-linux-x64@2.1.335':
     optional: true
 
-  '@anthropic-ai/claude-code-win32-arm64@2.1.334':
+  '@anthropic-ai/claude-code-win32-arm64@2.1.335':
     optional: true
 
-  '@anthropic-ai/claude-code-win32-x64@2.1.334':
+  '@anthropic-ai/claude-code-win32-x64@2.1.335':
     optional: true
 
-  '@anthropic-ai/claude-code@2.1.334':
+  '@anthropic-ai/claude-code@2.1.335':
     optionalDependencies:
-      '@anthropic-ai/claude-code-darwin-arm64': 2.1.334
-      '@anthropic-ai/claude-code-darwin-x64': 2.1.334
-      '@anthropic-ai/claude-code-linux-arm64': 2.1.334
-      '@anthropic-ai/claude-code-linux-arm64-musl': 2.1.334
-      '@anthropic-ai/claude-code-linux-x64': 2.1.334
-      '@anthropic-ai/claude-code-linux-x64-musl': 2.1.334
-      '@anthropic-ai/claude-code-win32-arm64': 2.1.334
-      '@anthropic-ai/claude-code-win32-x64': 2.1.334
+      '@anthropic-ai/claude-code-darwin-arm64': 2.1.335
+      '@anthropic-ai/claude-code-darwin-x64': 2.1.335
+      '@anthropic-ai/claude-code-linux-arm64': 2.1.335
+      '@anthropic-ai/claude-code-linux-arm64-musl': 2.1.335
+      '@anthropic-ai/claude-code-linux-x64': 2.1.335
+      '@anthropic-ai/claude-code-linux-x64-musl': 2.1.335
+      '@anthropic-ai/claude-code-win32-arm64': 2.1.335
+      '@anthropic-ai/claude-code-win32-x64': 2.1.335
 
   '@emnapi/core@2.0.0-beta.2':
     dependencies:
