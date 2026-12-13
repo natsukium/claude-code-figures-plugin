@@ -149,3 +149,39 @@ test('the same block under another renderer order is cached apart', async () => 
   expect(await path(['a', 'b'])).not.toBe(await path(['b', 'a']))
   expect(await path(['a', 'b'])).toBe(await path(['a', 'b']))
 })
+
+const DROPPED = '$.process.run(sh) aborted'
+
+// The engine rejects the runs of a render it dropped.
+const droppingFirstRun = (io: Io): Io => {
+  let dropped = false
+  return {
+    ...io,
+    run: async (argv, init) => {
+      if (dropped) return io.run(argv, init)
+      dropped = true
+      throw new Error(DROPPED)
+    },
+  }
+}
+
+test('an image whose render was dropped is drawn by the next render, not kept as an error', async () => {
+  const io = droppingFirstRun(fakeIo([], { sh: PNG_1600x400 }).io)
+  const pipeline = new Pipeline(registryOf())
+  const image = { base64: PNG_1600x400, mime: 'image/png' }
+
+  expect(await pipeline.image(io, image)).toEqual({ error: DROPPED })
+  expect(await pipeline.image(io, image)).toMatchObject({ width: 1600, height: 400 })
+})
+
+test('a render that joined the job of a dropped render draws the image itself', async () => {
+  const io = droppingFirstRun(fakeIo([], { sh: PNG_1600x400 }).io)
+  const pipeline = new Pipeline(registryOf())
+  const image = { base64: PNG_1600x400, mime: 'image/png' }
+
+  const dropped = pipeline.image(io, image)
+  const joined = pipeline.image(io, image)
+
+  expect(await dropped).toEqual({ error: DROPPED })
+  expect(await joined).toMatchObject({ width: 1600, height: 400 })
+})

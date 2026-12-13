@@ -33,8 +33,17 @@ export class Pipeline {
     return this.#code.get(key, () => settle(this.#renderCode(io, request, key)))
   }
 
+  // A job's runs belong to the render that started it, and the engine aborts
+  // them when that render is dropped. #images forgets a job that threw, and a
+  // render that only joined one starts its own once, so it still draws.
   image(io: Io, image: FoundImage): Promise<Outcome> {
-    return this.#images.get(image.base64, () => settle(this.#materialize(io, image)))
+    const make = () => this.#materialize(io, image)
+    let started = false
+    const job = this.#images.get(image.base64, () => {
+      started = true
+      return make()
+    })
+    return settle(started ? job : job.catch(() => this.#images.get(image.base64, make)))
   }
 
   async #renderCode(io: Io, request: CodeRequest, key: string): Promise<Outcome> {
