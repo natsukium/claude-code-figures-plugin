@@ -62,7 +62,7 @@ test('a PNG that Read returned is decoded to the cache, named by its content, an
     columns: 120,
     rows: 14,
   })
-  expect(runs[0]).toEqual(expect.arrayContaining(['base64 -d > "$1"']))
+  expect(runs[0]?.[2]).toContain('base64 -d')
   expect(runs.some((argv) => argv[0] === 'magick' || argv[0] === 'sips')).toBe(false)
 })
 

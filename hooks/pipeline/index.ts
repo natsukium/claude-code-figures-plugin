@@ -11,6 +11,10 @@ import { convertToPng, rasterizeSvg, sansSerifFamily } from './raster'
 export type Rendered = { path: string; width: number; height: number }
 export type Outcome = Rendered | { error: string } | { skipped: true }
 
+// Decodes stdin to "$1.<pid>" and renames it to "$1". On a failure it removes
+// the part-written file and exits with the failing command's code.
+const DECODE = 'base64 -d > "$1.$$" && mv "$1.$$" "$1" || { s=$?; rm -f "$1.$$"; exit $s; }'
+
 const settle = (pending: Promise<Outcome>): Promise<Outcome> =>
   pending.catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }))
 
@@ -113,7 +117,8 @@ export class Pipeline {
   }
 
   // io.write takes text only, so the picture's bytes reach disk through
-  // base64 -d.
+  // base64 -d. Each file is written under a name of its own and then renamed,
+  // so a run cut short never leaves a part-written file where exists() looks.
   async #materialize(io: Io, image: FoundImage): Promise<Outcome> {
     const exec = execWith(io)
     const dir = await this.#cacheDir(io)
@@ -122,11 +127,16 @@ export class Pipeline {
     if (!(await io.exists(path))) {
       const isPng = image.mime === 'image/png'
       const raw = isPng ? path : `${dir}/img-${key}.${image.mime.slice('image/'.length)}`
-      const decoded = await exec(['sh', '-c', 'base64 -d > "$1"', 'sh', raw], image.base64)
+      const decoded = await exec(['sh', '-c', DECODE, 'sh', raw], image.base64)
       if (decoded.exitCode !== 0) return failure('base64', decoded)
       if (!isPng) {
-        const failed = await convertToPng(exec, raw, path)
-        await exec(['rm', '-f', raw]).catch(() => undefined)
+        const part = `${raw}.${Math.random().toString(36).slice(2)}.png`
+        let failed = await convertToPng(exec, raw, part)
+        if (!failed) {
+          const moved = await exec(['mv', part, path])
+          if (moved.exitCode !== 0) failed = failure('mv', moved)
+        }
+        await exec(['rm', '-f', raw, part]).catch(() => undefined)
         if (failed) return failed
       }
     }
