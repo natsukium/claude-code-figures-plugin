@@ -66,6 +66,13 @@ test('sentFilesIn ignores attachments from tools other than SendUserFile', () =>
   expect(sentFilesIn('SomeMcpTool', output)).toEqual([])
 })
 
+test('imagesIn skips an image whose bytes Code Mode moved to the REPL result', () => {
+  const note = '[2168 base64 chars — image bytes moved to the REPL result, subject to its per-result image cap]'
+  const output = { type: 'image', file: { base64: note, type: 'image/png', originalSize: 1624 } }
+
+  expect(imagesIn(output)).toEqual([])
+})
+
 test('imagesIn stops at its limit', () => {
   const output = Array.from({ length: 10 }, () => ({ type: 'image', data: 'A', mimeType: 'image/png' }))
 
