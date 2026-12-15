@@ -3,6 +3,11 @@ export type FoundImage = { base64: string; mime: string }
 const IMAGE_MIME = /^image\/(png|jpeg|gif|webp)$/
 export const SVG_MIME = 'image/svg+xml'
 
+// In Code Mode, an image a tool returned inside the REPL keeps a note in place
+// of its bytes, such as "[2168 base64 chars — image bytes moved to the REPL
+// result, ...]". The bytes are not in this output, so there is nothing to draw.
+const NOT_BASE64 = /[^A-Za-z0-9+/=\s]/
+
 // Tool results carry pictures in a few shapes: Read's `{ type: 'image', file:
 // { base64, type } }`, MCP content blocks `{ type: 'image', data, mimeType }`,
 // and API blocks `{ type: 'image', source: { data, media_type } }`.
@@ -20,7 +25,7 @@ export function imagesIn(output: unknown, limit = 4): FoundImage[] {
       const source = record.source as Record<string, unknown> | undefined
       const base64 = file?.base64 ?? record.data ?? source?.data
       const mime = file?.type ?? record.mimeType ?? source?.media_type
-      if (typeof base64 === 'string' && typeof mime === 'string' && IMAGE_MIME.test(mime)) {
+      if (typeof base64 === 'string' && typeof mime === 'string' && IMAGE_MIME.test(mime) && !NOT_BASE64.test(base64)) {
         found.push({ base64, mime })
         return
       }

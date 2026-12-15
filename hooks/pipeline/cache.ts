@@ -17,22 +17,30 @@ export async function cacheDir(io: Io): Promise<string> {
   return `${tmp}/claude-figures`
 }
 
+// Besides the pictures, a run cut short leaves img- files behind: a JPEG not
+// yet converted, or a decode not yet renamed into place.
 export async function expire(io: Io, dir: string, days = 7): Promise<void> {
+  const named = ['(', '-name', '*.png', '-o', '-name', 'img-*', ')']
   await io
-    .run(['find', dir, '-name', '*.png', '-mtime', `+${days}`, '-delete'], { stdin: '', timeoutMs: 10_000 })
+    .run(['find', dir, '-type', 'f', ...named, '-mtime', `+${days}`, '-delete'], { stdin: '', timeoutMs: 10_000 })
     .catch(() => undefined)
 }
 
-/** One promise per key, so a picture drawn again while rendering joins the first render. */
+/**
+ * One promise per key, so a picture drawn again while rendering joins the first
+ * render. A promise that rejects is forgotten and the next caller starts again.
+ */
 export class Memo<T> {
   readonly #entries = new Map<string, Promise<T>>()
 
   get(key: string, make: () => Promise<T>): Promise<T> {
-    let entry = this.#entries.get(key)
-    if (entry === undefined) {
-      entry = make()
-      this.#entries.set(key, entry)
-    }
-    return entry
+    const entry = this.#entries.get(key)
+    if (entry !== undefined) return entry
+    const made = make()
+    this.#entries.set(key, made)
+    made.catch(() => {
+      if (this.#entries.get(key) === made) this.#entries.delete(key)
+    })
+    return made
   }
 }
