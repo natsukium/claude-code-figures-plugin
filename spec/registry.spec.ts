@@ -33,3 +33,16 @@ test('fence aliases resolve to the lang, and unknown tags to nothing', () => {
     undefined,
   ])
 })
+
+test('a lang accepts a block when any of its renderers does, and an unknown lang accepts none', () => {
+  const only = (id: string, accepts: (source: string) => boolean): Renderer => ({
+    id,
+    langs: ['x'],
+    accepts,
+    render: async () => ({ error: '' }),
+  })
+  const registry = createRegistry([], [only('a', (s) => s === 'a'), only('b', (s) => s === 'b')])
+  expect(['a', 'b', 'c'].map((source) => registry.accepts('x', source))).toEqual([true, true, false])
+  expect(registry.accepts('y', 'a')).toBe(false)
+  expect(registry.chain('y')).toEqual([])
+})

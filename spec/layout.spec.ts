@@ -18,6 +18,10 @@ describe('fitCells', () => {
     expect(fitCells({ width: 400, height: 1600 }, cell, { columns: 196, rows: 30 })).toEqual({ columns: 15, rows: 30 })
   })
 
+  test('a picture exactly as tall as the row cap keeps the width it was given', () => {
+    expect(fitCells({ width: 400, height: 170 }, cell, { columns: 196, rows: 11 })).toEqual({ columns: 50, rows: 11 })
+  })
+
   test('no side exceeds the 255 cells the kitty protocol can address', () => {
     expect(fitCells({ width: 8000, height: 100 }, cell, { columns: 1000, rows: 1000 }).columns).toBe(255)
   })
@@ -39,6 +43,19 @@ describe('inline', () => {
     })
   })
 
+  test('a picture keeps four columns of the terminal free, and at least one column', () => {
+    expect(inline({ width: 1600, height: 400 }, limits, { columns: 60, rows: 50 }).columns).toBe(56)
+    expect(inline({ width: 1600, height: 400 }, limits, { columns: 3, rows: 50 }).columns).toBe(1)
+  })
+
+  test('a picture max_rows shrinks to exactly the legible scale stays within max_rows', () => {
+    expect(inline({ width: 800, height: 800 }, limits, { columns: 200, rows: 50 })).toEqual({
+      columns: 60,
+      rows: 30,
+      scale: 0.6,
+    })
+  })
+
   test('a short terminal does not grow the picture past max_rows', () => {
     expect(inline({ width: 200, height: 1600 }, limits, { columns: 200, rows: 20 }).rows).toBe(30)
   })
@@ -46,6 +63,10 @@ describe('inline', () => {
 
 test('thumbnail holds to tool_image_max_rows and never grows', () => {
   expect(thumbnail({ width: 200, height: 1600 }, limits, { columns: 200, rows: 50 }).rows).toBe(12)
+})
+
+test('pane keeps a wide picture within the body', () => {
+  expect(pane({ width: 1600, height: 100 }, cell, { columns: 100, rows: 60 }).columns).toBe(100)
 })
 
 test('pane fills the body it is given, past max_rows', () => {

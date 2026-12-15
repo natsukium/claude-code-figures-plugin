@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 
 import type { Io, RunResult } from '../hooks/io'
+import { cacheKey } from '../hooks/pipeline/cache'
 import { Pipeline } from '../hooks/pipeline/index'
 import { type Registry, createRegistry } from '../hooks/renderers/index'
 import type { CodeRequest, Renderer } from '../hooks/renderers/types'
@@ -14,18 +15,36 @@ const ok = (stdout = ''): RunResult => ({
   isStderrTruncated: false,
 })
 
-const fakeIo = (missing: string[] = [], stdout: Record<string, string> = {}) => {
+type World = {
+  /** Commands not on PATH. */
+  missing?: string[]
+  stdout?: Record<string, string>
+  /** Commands that exit with this code and stderr. */
+  fails?: Record<string, [number, string]>
+  exists?: (path: string) => boolean
+  /** Commands whose run rejects with this error, as one that times out does. */
+  throws?: Record<string, string>
+}
+
+const fakeIo = (missing: string[] = [], stdout: Record<string, string> = {}, world: World = {}) => {
   const runs: string[][] = []
+  const stdins: string[] = []
+  const writes: string[] = []
   const io: Io = {
-    run: async (argv) => {
+    run: async (argv, init) => {
       runs.push(argv)
-      if (missing.includes(argv[0]!)) throw new Error(`spawn ${argv[0]} ENOENT`)
-      return ok(stdout[argv[0]!])
+      stdins.push(init.stdin)
+      if (missing.includes(argv[0]!) || world.missing?.includes(argv[0]!)) throw new Error(`spawn ${argv[0]} ENOENT`)
+      const thrown = world.throws?.[argv[0]!]
+      if (thrown) throw new Error(thrown)
+      const fail = world.fails?.[argv[0]!]
+      if (fail) return { ...ok(), exitCode: fail[0], stderr: fail[1] }
+      return ok(stdout[argv[0]!] ?? world.stdout?.[argv[0]!])
     },
-    exists: async () => false,
+    exists: async (path) => world.exists?.(path) ?? false,
     readText: async () => '',
     readBase64: async () => PNG_1600x400,
-    write: async () => undefined,
+    write: async (path) => void writes.push(path),
     tmpdir: async () => '/tmp',
     colorfgbg: async () => undefined,
     claudeTheme: async () => 'dark',
@@ -34,7 +53,7 @@ const fakeIo = (missing: string[] = [], stdout: Record<string, string> = {}) => 
     pluginRoot: '/plugin',
     signal: new AbortController().signal,
   }
-  return { io, runs }
+  return { io, runs, stdins, writes }
 }
 
 const request: CodeRequest = {
@@ -346,4 +365,147 @@ test('a diagram drawn after the render that looked up the font family was droppe
   await dropped
 
   expect(await pipeline.code(base, { ...request, source: 'y' })).toMatchObject({ width: 800, height: 200 })
+})
+
+const DIR = '/tmp/claude-figures'
+const imagePath = (base64: string) => `${DIR}/img-${cacheKey(base64)}.png`
+const header = (path: string) => ['sh', '-c', 'head -c 24 "$1" | base64', 'sh', path]
+const decode = (path: string) => ['sh', '-c', expect.stringContaining('base64 -d'), 'sh', path]
+
+test("an image is decoded into the cache under a name from its bytes, and its size read from the file's header", async () => {
+  const { io, runs, stdins, writes } = fakeIo([], { sh: PNG_1600x400 })
+
+  expect(await new Pipeline(registryOf()).image(io, IMAGE)).toEqual({
+    path: imagePath(PNG_1600x400),
+    width: 1600,
+    height: 400,
+  })
+  expect(runs).toEqual([decode(imagePath(PNG_1600x400)), header(imagePath(PNG_1600x400))])
+  expect(stdins).toEqual([PNG_1600x400, ''])
+  expect(writes).toEqual([`${DIR}/.keep`])
+})
+
+test('an image already in the cache is not decoded again', async () => {
+  const { io, runs } = fakeIo([], { sh: PNG_1600x400 }, { exists: () => true })
+
+  expect(await new Pipeline(registryOf()).image(io, IMAGE)).toMatchObject({ width: 1600 })
+  expect(runs).toEqual([header(imagePath(PNG_1600x400))])
+})
+
+const JPEG = { base64: PNG_1600x400, mime: 'image/jpeg' }
+
+test('a JPEG is decoded under its own extension, converted beside it, and moved into place, leaving no part behind', async () => {
+  const { io, runs } = fakeIo([], { sh: PNG_1600x400 })
+  const path = imagePath(JPEG.base64)
+  const raw = path.replace(/\.png$/, '.jpeg')
+  const part = expect.stringMatching(new RegExp(`^${raw}\\.[0-9a-z]+\\.png$`))
+
+  expect(await new Pipeline(registryOf()).image(io, JPEG)).toEqual({ path, width: 1600, height: 400 })
+  expect(runs).toEqual([decode(raw), ['magick', raw, part], ['mv', part, path], ['rm', '-f', raw, part], header(path)])
+  expect(runs[1]![2]).toBe(runs[2]![1])
+})
+
+test('a JPEG with neither magick nor sips on PATH is an error saying so, and its parts are removed', async () => {
+  const { io, runs } = fakeIo(['magick', 'sips'], { sh: PNG_1600x400 })
+
+  expect(await new Pipeline(registryOf()).image(io, JPEG)).toEqual({
+    error: 'converting to PNG needs magick or sips on PATH',
+  })
+  expect(runs.at(-1)?.slice(0, 2)).toEqual(['rm', '-f'])
+})
+
+test("a conversion, move, or decode that fails shows the command's stderr, or its exit code when stderr is empty", async () => {
+  const outcome = (fails: World['fails']) =>
+    new Pipeline(registryOf()).image(fakeIo([], { sh: PNG_1600x400 }, { fails }).io, JPEG)
+
+  expect(await outcome({ magick: [1, 'bad jpeg\n'] })).toEqual({ error: 'bad jpeg' })
+  expect(await outcome({ magick: [2, ' '] })).toEqual({ error: 'magick exited 2' })
+  expect(await outcome({ mv: [1, 'no space left'] })).toEqual({ error: 'no space left' })
+  expect(await outcome({ mv: [1, ''] })).toEqual({ error: 'mv exited 1' })
+  expect(await outcome({ sh: [1, ''] })).toEqual({ error: 'base64 exited 1' })
+})
+
+test('a resvg that fails shows its stderr, or its exit code, in place of the diagram', async () => {
+  const outcome = (stderr: string) =>
+    new Pipeline(registryOf(fake('a', async () => ({ kind: 'svg', svg: '<svg/>' })))).code(
+      fakeIo([], {}, { fails: { resvg: [1, stderr] } }).io,
+      request,
+    )
+
+  expect(await outcome('bad svg')).toEqual({ error: 'bad svg' })
+  expect(await outcome('')).toEqual({ error: 'resvg exited 1' })
+})
+
+test('a failed conversion is not moved into place', async () => {
+  const { io, runs } = fakeIo([], { sh: PNG_1600x400 }, { fails: { magick: [1, 'bad'] } })
+
+  await new Pipeline(registryOf()).image(io, JPEG)
+
+  expect(runs.map((argv) => argv[0])).not.toContain('mv')
+})
+
+test('without magick a JPEG is converted by sips, and a magick that times out is an error, not a reason to try sips', async () => {
+  const sips = fakeIo(['magick'], { sh: PNG_1600x400 })
+  await new Pipeline(registryOf()).image(sips.io, JPEG)
+  const raw = imagePath(JPEG.base64).replace(/\.png$/, '.jpeg')
+  expect(sips.runs.find((argv) => argv[0] === 'sips')).toEqual([
+    'sips',
+    '-s',
+    'format',
+    'png',
+    raw,
+    '--out',
+    expect.stringMatching(/\.png$/),
+  ])
+
+  const timedOut = fakeIo([], { sh: PNG_1600x400 }, { throws: { magick: 'timed out' } })
+  expect(await new Pipeline(registryOf()).image(timedOut.io, JPEG)).toEqual({ error: 'timed out' })
+  expect(timedOut.runs.map((argv) => argv[0])).not.toContain('sips')
+})
+
+test("an image's size is read from a header that base64 wraps and ends with a newline", async () => {
+  const wrapped = `${PNG_1600x400.slice(0, 20)}\n${PNG_1600x400.slice(20)}\n`
+  const { io } = fakeIo([], { sh: wrapped })
+
+  expect(await new Pipeline(registryOf()).image(io, IMAGE)).toMatchObject({ width: 1600, height: 400 })
+})
+
+test('an fc-match that fails or names no family leaves resvg its own sans-serif family', async () => {
+  for (const world of [{ fails: { 'fc-match': [1, ''] } }, { stdout: { 'fc-match': ' \n' } }] satisfies World[]) {
+    const { io, runs, stdins } = fakeIo([], {}, world)
+    const pipeline = new Pipeline(registryOf(fake('a', async () => ({ kind: 'svg', svg: '<svg/>' }))))
+
+    expect(await pipeline.code(io, request)).toMatchObject({ width: 800 })
+    expect(runs.find((argv) => argv[0] === 'resvg')).not.toContain('--sans-serif-family')
+    expect(runs.find((argv) => argv[0] === 'fc-match')).toEqual(['fc-match', '-f', '%{family[0]}', 'sans-serif'])
+    expect(stdins[runs.findIndex((argv) => argv[0] === 'fc-match')]).toBe('')
+  }
+})
+
+test('a diagram already cached at its scale, or at 1x, is drawn from the cache without rendering', async () => {
+  let renders = 0
+  const svg = fake('a', async () => (renders++, { kind: 'svg', svg: '<svg/>' }))
+  const cached = async (suffix: string, scale = 2) => {
+    const { io } = fakeIo([], {}, { exists: (path) => path.endsWith(suffix) })
+    return new Pipeline(registryOf(svg)).code(io, { ...request, scale })
+  }
+
+  expect(await cached('@2x.png')).toMatchObject({ path: expect.stringMatching(/@2x\.png$/), width: 800 })
+  expect(await cached('@1x.png')).toMatchObject({ path: expect.stringMatching(/@1x\.png$/), width: 1600 })
+  expect(renders).toBe(0)
+  expect(await cached('@2x.png', 1)).toMatchObject({ path: expect.stringMatching(/@1x\.png$/) })
+  expect(await cached('@1x.png', 0.5)).toMatchObject({ path: expect.stringMatching(/@1x\.png$/), width: 1600 })
+  expect(renders).toBe(1)
+})
+
+test('a failing renderer hands the block to one that draws it', async () => {
+  const { io } = fakeIo()
+  const pipeline = new Pipeline(
+    registryOf(
+      fake('a', async () => ({ error: 'first' })),
+      fake('b', async () => ({ kind: 'svg', svg: '<svg/>' })),
+    ),
+  )
+
+  expect(await pipeline.code(io, request)).toMatchObject({ width: 800 })
 })
