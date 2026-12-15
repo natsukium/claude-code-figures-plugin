@@ -94,3 +94,115 @@ test('readSvgIn skips a partial read, other files, and other tools', () => {
   expect(readSvgIn('Read', readText('/repo/notes.txt', '<svg/>'))).toBeUndefined()
   expect(readSvgIn('Grep', readText('/repo/diagram.svg', '<svg/>'))).toBeUndefined()
 })
+
+const image = (data = 'AAA') => ({ type: 'image', data, mimeType: 'image/png' })
+
+test('imagesIn looks six levels deep, through arrays and objects alike, and no further', () => {
+  const nest = (depth: number, wrap: (inner: unknown) => unknown) => {
+    let value: unknown = image()
+    for (let i = 0; i < depth; i++) value = wrap(value)
+    return value
+  }
+  for (const wrap of [(inner: unknown) => [inner], (inner: unknown) => ({ content: inner })]) {
+    expect(imagesIn(nest(6, wrap))).toHaveLength(1)
+    expect(imagesIn(nest(7, wrap))).toHaveLength(0)
+  }
+})
+
+test('imagesIn stops at its limit inside nested content too', () => {
+  expect(imagesIn([{ content: [image(), image(), image()] }, image()], 2)).toHaveLength(2)
+})
+
+test('imagesIn takes an image only when its type says so and its bytes and media type are strings', () => {
+  expect(
+    imagesIn([
+      null,
+      7,
+      'image',
+      { type: 'image' },
+      { type: 'text', data: 'AAA', mimeType: 'image/png' },
+      { type: 'image', data: 123, mimeType: 'image/png' },
+      { type: 'image', data: 'AAA', mimeType: 7 },
+      { type: 'image', data: 'AAA', mimeType: 'x image/png' },
+      { type: 'image', data: 'AAA', mimeType: 'image/pngx' },
+    ]),
+  ).toEqual([])
+})
+
+test('imagesIn takes base64 broken across lines, and every raster type resvg is not needed for', () => {
+  expect(imagesIn([{ type: 'image', data: 'AA\nBB\r\n', mimeType: 'image/gif' }])).toEqual([
+    { base64: 'AA\nBB\r\n', mime: 'image/gif' },
+  ])
+})
+
+test('sentFilesIn infers the media type of each image extension it draws', () => {
+  const sent = (path: string) => sentFilesIn('SendUserFile', { attachments: [{ path, media_type: 1 }] })
+  expect(['a.png', 'a.jpg', 'a.jpeg', 'a.gif', 'a.webp', 'a.svg'].map(sent)).toEqual([
+    [{ path: 'a.png', mime: 'image/png' }],
+    [{ path: 'a.jpg', mime: 'image/jpeg' }],
+    [{ path: 'a.jpeg', mime: 'image/jpeg' }],
+    [{ path: 'a.gif', mime: 'image/gif' }],
+    [{ path: 'a.webp', mime: 'image/webp' }],
+    [{ path: 'a.svg', mime: 'image/svg+xml' }],
+  ])
+  expect(sent('README')).toEqual([])
+  expect(sentFilesIn('SendUserFile', { attachments: [{ path: 'shot', media_type: 'image/png' }] })).toEqual([
+    { path: 'shot', mime: 'image/png' },
+  ])
+  expect(sent('a.txt')).toEqual([])
+})
+
+test('sentFilesIn skips attachments without a path, and a result that is not a list of them', () => {
+  expect(sentFilesIn('SendUserFile', null)).toEqual([])
+  expect(sentFilesIn('SendUserFile', 'a.png')).toEqual([])
+  expect(sentFilesIn('SendUserFile', { attachments: { path: 'a.png' } })).toEqual([])
+  expect(sentFilesIn('SendUserFile', { attachments: [null, 'a.png', { path: 1 }, { path: 'b.png' }] })).toEqual([
+    { path: 'b.png', mime: 'image/png' },
+  ])
+})
+
+test('sentFilesIn stops at its limit', () => {
+  const attachments = Array.from({ length: 5 }, (_, i) => ({ path: `${i}.png` }))
+  expect(sentFilesIn('SendUserFile', { attachments }, 2)).toEqual([
+    { path: '0.png', mime: 'image/png' },
+    { path: '1.png', mime: 'image/png' },
+  ])
+})
+
+test('readSvgIn skips a read cut short by the token cap, and results not shaped like a text read', () => {
+  const whole = readText('/repo/diagram.svg', '<svg/>')
+  expect(readSvgIn('Read', { ...whole, file: { ...whole.file, truncatedByTokenCap: true } })).toBeUndefined()
+  expect(readSvgIn('Read', { ...whole, file: { ...whole.file, truncatedByTokenCap: false } })).toBe('<svg/>')
+  for (const output of [
+    null,
+    'text',
+    { ...whole, type: 'image' },
+    { type: 'text' },
+    { ...whole, file: { ...whole.file, filePath: 1 } },
+    { ...whole, file: { ...whole.file, content: 1 } },
+  ]) {
+    expect(readSvgIn('Read', output), JSON.stringify(output)).toBeUndefined()
+  }
+})
+
+test('a fence opens and closes only at the start of a line, and its closing line holds nothing but spaces', () => {
+  const catalog = createRegistry([])
+  expect(blocksIn('see ```mermaid\nflowchart LR\n```\n', catalog)).toEqual([])
+  expect(blocksIn('```mermaid\nA --> B ``` x\nC\n```\n', catalog)).toEqual([
+    { lang: 'mermaid', source: 'A --> B ``` x\nC\n' },
+  ])
+  expect(blocksIn('```mermaid\nA\n```x\nB\n``` \t\n', catalog)).toEqual([{ lang: 'mermaid', source: 'A\n```x\nB\n' }])
+  expect(blocksIn('```  dot  \na -> b\n```', catalog)).toEqual([{ lang: 'dot', source: 'a -> b\n' }])
+  expect(blocksIn('```dot\na ```\nb\n```', catalog)).toEqual([{ lang: 'dot', source: 'a ```\nb\n' }])
+})
+
+test('display math after the last fence is drawn too', () => {
+  expect(blocksIn(`${fence('dot', 'a')}then $$x$$`, createRegistry([]))).toEqual([
+    { lang: 'dot', source: 'a\n' },
+    { lang: 'math', source: 'x' },
+  ])
+})
+
+test('display math with nothing in it is not drawn', () => {
+  expect(blocksIn('$$  $$ and \\[ \\]', createRegistry([]))).toEqual([])
+})
