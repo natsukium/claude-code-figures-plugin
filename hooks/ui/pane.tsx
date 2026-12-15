@@ -3,13 +3,18 @@ import type { Elements } from 'claude-code'
 import type { GalleryItem } from '../../types'
 import { type Figures, blocksOf, renderBlocks, renderImages } from '../figures'
 import type { Io } from '../io'
-import { LEGIBLE_SCALE, pane, type Viewport } from '../../lib/layout'
+import { LEGIBLE_SCALE, pane, stripWindow, type Viewport } from '../../lib/layout'
 import { MissingCommand, execWith } from '../pipeline/exec'
 import type { Outcome } from '../pipeline/index'
 import { fullSize, thumbnailSize } from './placements'
 
 export const PANE = 'figures'
 const GALLERY_SIZE = 30
+const THUMB = { columns: 20, rows: 4 }
+// A thumbnail and its number under it, below one blank row.
+const STRIP_ROWS = THUMB.rows + 2
+// Under this many rows the picture itself matters more than the strip.
+const MIN_PICTURE_ROWS = 8
 
 /** The pane's chosen picture, held in $.state by register.tsx. */
 export type Selection = { index: number | null; set(index: number): void }
@@ -138,10 +143,15 @@ export async function drawPane(
 
   // An inline pane grows to its content, so its bodyRows is the height drawn
   // last rather than room to fill, and the layout clips what does not fit.
-  // Only the dock's is fixed; inline, the prompt and its chrome (about 14
-  // rows with the frame) stay below. One row goes to the header.
-  const bodyRows = props.placement === 'dock' ? Math.max(1, props.scroll.bodyRows - 1) : Math.max(4, viewport.rows - 14)
-  const { columns, rows } = pane(item, config, { columns: props.bodyColumns, rows: bodyRows })
+  // A dock's or a full seat's is fixed; inline, the prompt and its chrome
+  // (about 14 rows with the frame) stay below. One row goes to the header.
+  const bodyRows =
+    props.placement === 'inline' ? Math.max(4, viewport.rows - 14) : Math.max(1, props.scroll.bodyRows - 1)
+  const hasStrip = list.length > 1 && bodyRows - STRIP_ROWS >= MIN_PICTURE_ROWS
+  const { columns, rows } = pane(item, config, {
+    columns: props.bodyColumns,
+    rows: hasStrip ? bodyRows - STRIP_ROWS : bodyRows,
+  })
   return (
     <Box flexDirection="column">
       <Box>
@@ -159,6 +169,38 @@ export async function drawPane(
         </Text>
       </Box>
       <Image source={{ file: item.path, format: 'png' }} columns={columns} rows={rows} alt={`[${item.label}]`} />
+      {hasStrip ? strip({ Box, Button, Image, Text }, list, index, props.bodyColumns, figures, selection) : null}
+    </Box>
+  )
+}
+
+function strip(
+  { Box, Button, Image, Text }: PaneElements,
+  list: GalleryItem[],
+  index: number,
+  room: number,
+  { config }: Figures,
+  selection: Selection,
+) {
+  const thumbs = list.map((item) => pane(item, config, THUMB))
+  // The terminal keeps a card's left column for its focus bar.
+  const widths = thumbs.map((thumb, i) => Math.max(thumb.columns, String(i + 1).length) + 1)
+  const { start, end } = stripWindow(widths, index, room, 1)
+  return (
+    <Box marginTop={1} columnGap={1}>
+      {list.slice(start, end).map((item, offset) => {
+        const i = start + offset
+        return (
+          <Button key={`thumb-${i}`} label={`${i + 1} ${item.label}`} plain onPress={() => selection.set(i)}>
+            <Box flexDirection="column" height={THUMB.rows + 1} justifyContent="flex-end">
+              <Image source={{ file: item.path, format: 'png' }} {...thumbs[i]!} alt={`[${i + 1}]`} />
+              <Text bold={i === index} dimColor={i !== index}>
+                {i + 1}
+              </Text>
+            </Box>
+          </Button>
+        )
+      })}
     </Box>
   )
 }

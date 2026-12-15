@@ -59,3 +59,26 @@ export function pane(natural: Size, cell: Cell, body: Viewport): Fit {
   const cells = fitCells(natural, cell, { columns: Math.min(KITTY_MAX, body.columns), rows: body.rows })
   return { ...cells, scale: shownScale(cells.columns, natural, cell) }
 }
+
+/**
+ * The run of items, by their widths and `gap` cells apart, that fits `room`
+ * around `index`: growing right then left in turn, so the chosen item sits
+ * near the middle once the run reaches either end.
+ */
+export function stripWindow(widths: readonly number[], index: number, room: number, gap: number) {
+  let start = index
+  let end = index + 1
+  let used = widths[index] ?? 0
+  const take = (width: number | undefined) => {
+    if (width === undefined || used + gap + width > room) return false
+    used += gap + width
+    return true
+  }
+  let right = true
+  let left = true
+  while (right || left) {
+    if (right && (right = take(widths[end]))) end++
+    if (left && (left = start > 0 && take(widths[start - 1]))) start--
+  }
+  return { start, end }
+}

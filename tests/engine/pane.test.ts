@@ -13,7 +13,7 @@ const transcript: SessionMessage[] = [
   },
 ]
 
-const mountPane = ($: Engine, placement: 'dock' | 'inline' = 'inline', bodyRows = 3, viewportRows = 40) =>
+const mountPane = ($: Engine, placement: 'dock' | 'inline' | 'full' = 'inline', bodyRows = 3, viewportRows = 40) =>
   $.ui.mount({
     plugin: 'figures',
     surface: 'terminal',
@@ -130,6 +130,101 @@ test('an inline figures pane in a tall terminal is not held to max_rows', async 
   expect((await ui.find({ type: 'Image' }))?.props).toMatchObject({ rows: 48, columns: 25 })
 })
 
+test('a figures pane seated full fits a tall picture into its body, less the header row', async ($, on) => {
+  stubTall(on)
+
+  const ui = await mountPane($, 'full', 40)
+
+  expect((await ui.find({ type: 'Image' }))?.props).toMatchObject({ rows: 39 })
+})
+
+test('with several pictures, the figures pane draws a numbered thumbnail of each under the picture', async ($, on) => {
+  stubWorld(on)
+  stubTranscript(on, transcript)
+
+  const ui = await mountPane($)
+
+  expect(await ui.find({ type: 'Button', key: 'thumb-0' })).toBeDefined()
+  expect(await ui.find({ type: 'Button', key: 'thumb-1' })).toBeDefined()
+})
+
+test('thumbnail cards share one height with the picture at the foot, so their numbers line up whatever the shape', async ($, on) => {
+  stubWorld(on)
+  stubTranscript(on, transcript)
+
+  const ui = await mountPane($)
+
+  for (const key of ['thumb-0', 'thumb-1']) {
+    const card = await ui.find({ type: 'Button', key })
+    expect((card?.children[0] as { props?: unknown } | undefined)?.props).toMatchObject({
+      height: 5,
+      justifyContent: 'flex-end',
+    })
+  }
+})
+
+test('pressing a thumbnail in the figures pane shows that picture', async ($, on) => {
+  stubWorld(on)
+  stubTranscript(on, transcript)
+
+  const ui = await mountPane($)
+  await ui.press({ key: 'thumb-0' })
+
+  expect(await ui.find({ text: /1\/2 dot$/ })).toBeDefined()
+})
+
+const stubTallPair = (on: On) => {
+  stubWorld(on, { png: PNG_400x1600 })
+  stubTranscript(on, [
+    { role: 'assistant', text: fence('dot', 'digraph { a -> b }'), toolUses: [] },
+    { role: 'assistant', text: fence('dot', 'digraph { c -> d }'), toolUses: [] },
+  ])
+}
+
+const imageRows = async (ui: Awaited<ReturnType<typeof mountPane>>) =>
+  (await ui.findAll({ type: 'Image' })).map((image) => image.props.rows)
+
+test('a full figures pane with thumbnails gives the picture its body less the header and the strip', async ($, on) => {
+  stubTallPair(on)
+
+  const ui = await mountPane($, 'full', 40)
+
+  // 39 body rows: 33 for the picture, a blank row, 4 for thumbnails, 1 for their numbers.
+  expect(await imageRows(ui)).toEqual([33, 4, 4])
+})
+
+test('a docked figures pane with thumbnails gives the picture its body less the header and the strip', async ($, on) => {
+  stubTallPair(on)
+
+  const ui = await mountPane($, 'dock', 20)
+
+  expect(await imageRows(ui)).toEqual([13, 4, 4])
+})
+
+test('a docked figures pane too short for thumbnails leaves them out', async ($, on) => {
+  stubWorld(on)
+  stubTranscript(on, transcript)
+
+  const ui = await mountPane($, 'dock', 10)
+
+  expect(await ui.find({ type: 'Button', key: 'thumb-0' })).toBeUndefined()
+})
+
+test('the picture chosen in the figures pane is kept with the transcript', async ($, on) => {
+  stubWorld(on)
+  stubTranscript(on, transcript)
+  const writes: unknown[] = []
+  on('state.set', async (_, e, next) => {
+    if (e.key === 'selected') writes.push({ value: e.value, lasts: e.lasts })
+    return next(e)
+  })
+
+  const ui = await mountPane($)
+  await ui.press({ key: 'prev' })
+
+  expect(writes).toEqual([{ value: 0, lasts: 'transcript' }])
+})
+
 test('opened without a choice, the figures pane shows the newest picture the transcript drew too small', async ($, on) => {
   stubWorld(on)
   stubTranscript(on, [
@@ -183,6 +278,21 @@ const stubSelection = (on: On, selection: { text: string; requestId?: string }) 
   on('ui.selection', async () => ({ value: selection }))
   on('ui.open', async () => ({ value: { isPlaced: true } }))
 }
+
+test('/figures asks for the whole window', async ($, on) => {
+  stubWorld(on)
+  stubTranscript(on, transcript)
+  on('ui.selection', async () => ({ value: undefined }))
+  const opens: unknown[] = []
+  on('ui.open', async (_, e) => {
+    opens.push(e.placement)
+    return { value: { isPlaced: true } }
+  })
+
+  await runFigures($)
+
+  expect(opens).toEqual(['full'])
+})
 
 test('/figures run with diagram source selected opens the pane on that diagram', async ($, on) => {
   stubWorld(on)
