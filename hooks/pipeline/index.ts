@@ -109,7 +109,7 @@ export class Pipeline {
       const failed = await rasterizeSvg(exec, artifact.svg, pathAt(zoom), zoom, await this.#sansSerif)
       return failed ?? this.#rendered(io, pathAt(zoom), zoom)
     } catch (error) {
-      if (!(error instanceof MissingCommand) || !this.#canRasterizeSvg) throw error
+      if (!(error instanceof MissingCommand) || !ctx.canRasterizeSvg) throw error
       // The renderer may have a way without resvg (mmdr writes PNG itself).
       this.#canRasterizeSvg = false
       return this.#tryRenderer(io, exec, renderer, request, dir, pathAt)

@@ -363,3 +363,21 @@ test('a diagram whose renderer failed is not rendered again by a later render', 
   expect(await pipeline.code(io, request)).toEqual({ error: 'parse error' })
   expect(calls).toBe(1)
 })
+
+test('without resvg, diagrams rendered together are all drawn by the renderer itself', async () => {
+  const { io } = fakeIo(['resvg'])
+  const pipeline = new Pipeline(
+    registryOf(
+      fake('a', async (_, ctx) =>
+        ctx.canRasterizeSvg ? { kind: 'svg', svg: '<svg/>' } : { kind: 'png', path: ctx.outPath(1), zoom: 1 },
+      ),
+    ),
+  )
+
+  const outcomes = await Promise.all([pipeline.code(io, request), pipeline.code(io, { ...request, source: 'y' })])
+
+  expect(outcomes).toEqual([
+    expect.objectContaining({ width: 1600, height: 400 }),
+    expect.objectContaining({ width: 1600, height: 400 }),
+  ])
+})
