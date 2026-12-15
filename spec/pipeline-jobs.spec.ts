@@ -73,6 +73,7 @@ class Session {
   readonly repeated: string[] = []
   readonly #attempts = new Map<AbortSignal, Set<string>>()
   resvgRemoved = false
+  fcMatchTimesOut = false
   resvgWentMissing = false
   readonly #pipeline: Pipeline
 
@@ -170,6 +171,7 @@ class Session {
             exit: () => {
               forget()
               if (isDecode(argv) && stdin === IMAGES['times out'].base64) return reject(new Error('timed out'))
+              if (argv[0] === 'fc-match' && this.fcMatchTimesOut) return reject(new Error('timed out'))
               resolve(ok(argv[0] === 'sh' ? PNG_1600x400 : argv[0] === 'fc-match' ? 'DejaVu Sans' : ''))
             },
           }
@@ -238,6 +240,7 @@ const commands = [
     }),
   ),
   fc.constant(command('remove resvg', (s) => void (s.resvgRemoved = true))),
+  fc.constant(command('fc-match times out', (s) => void (s.fcMatchTimesOut = true))),
 ]
 
 test("however renders start, get dropped, and see their processes exit, every render not dropped and every later one gets its block's outcome, and no block is rendered more than once per drop", async () => {

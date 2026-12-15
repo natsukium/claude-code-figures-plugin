@@ -509,3 +509,68 @@ test('a failing renderer hands the block to one that draws it', async () => {
 
   expect(await pipeline.code(io, request)).toMatchObject({ width: 800 })
 })
+
+test('an fc-match that times out leaves the diagram drawn in resvg’s own family, and a later diagram looks again', async () => {
+  let lookups = 0
+  const { io, runs } = fakeIo([], {}, { stdout: { 'fc-match': 'DejaVu Sans' } })
+  const timingOut: Io = {
+    ...io,
+    run: (argv, init) =>
+      argv[0] === 'fc-match' && lookups++ === 0 ? Promise.reject(new Error('timed out')) : io.run(argv, init),
+  }
+  const pipeline = new Pipeline(registryOf(fake('a', async () => ({ kind: 'svg', svg: '<svg/>' }))))
+
+  expect(await pipeline.code(timingOut, request)).toMatchObject({ width: 800, height: 200 })
+  expect(runs.find((argv) => argv[0] === 'resvg')).not.toContain('--sans-serif-family')
+
+  expect(await pipeline.code(timingOut, { ...request, source: 'y' })).toMatchObject({ width: 800 })
+  expect(lookups).toBe(2)
+  expect(runs.filter((argv) => argv[0] === 'resvg').at(-1)).toEqual(
+    expect.arrayContaining(['--sans-serif-family', 'DejaVu Sans']),
+  )
+})
+
+test('renders waiting on one fc-match that times out are all drawn in resvg’s own family, from that one lookup', async () => {
+  let lookups = 0
+  let fail = (_: Error) => {}
+  const { io, runs } = fakeIo([], {}, { stdout: { 'fc-match': 'DejaVu Sans' } })
+  const timingOut: Io = {
+    ...io,
+    run: (argv, init) =>
+      argv[0] === 'fc-match' ? (lookups++, new Promise((_, reject) => (fail = reject))) : io.run(argv, init),
+  }
+  const pipeline = new Pipeline(registryOf(fake('a', async () => ({ kind: 'svg', svg: '<svg/>' }))))
+
+  const drawn = ['x', 'y', 'z'].map((source) => pipeline.code(timingOut, { ...request, source }))
+  for (let i = 0; i < 20; i++) await Promise.resolve()
+  fail(new Error('timed out'))
+
+  for (const outcome of await Promise.all(drawn)) expect(outcome).toMatchObject({ width: 800 })
+  expect(lookups).toBe(1)
+  const resvgs = runs.filter((argv) => argv[0] === 'resvg')
+  expect(resvgs).toHaveLength(3)
+  for (const argv of resvgs) expect(argv).not.toContain('--sans-serif-family')
+})
+
+test('a render waiting on the fc-match of a render that was dropped looks the family up itself', async () => {
+  let lookups = 0
+  let fail = (_: Error) => {}
+  const { io, runs } = fakeIo([], {}, { stdout: { 'fc-match': 'DejaVu Sans' } })
+  const drop = new AbortController()
+  const run: Io['run'] = (argv, init) =>
+    argv[0] === 'fc-match' && lookups++ === 0 ? new Promise((_, reject) => (fail = reject)) : io.run(argv, init)
+  const pipeline = new Pipeline(registryOf(fake('a', async () => ({ kind: 'svg', svg: '<svg/>' }))))
+
+  const dropped = pipeline.code({ ...io, run, signal: drop.signal }, request).catch((error: unknown) => error)
+  const waiting = pipeline.code({ ...io, run }, { ...request, source: 'y' })
+  for (let i = 0; i < 20; i++) await Promise.resolve()
+  drop.abort()
+  fail(new Error('aborted'))
+
+  expect(await waiting).toMatchObject({ width: 800 })
+  expect(await dropped).not.toMatchObject({ width: 800 })
+  expect(lookups).toBe(2)
+  expect(runs.filter((argv) => argv[0] === 'resvg')).toEqual([
+    expect.arrayContaining(['--sans-serif-family', 'DejaVu Sans']),
+  ])
+})
