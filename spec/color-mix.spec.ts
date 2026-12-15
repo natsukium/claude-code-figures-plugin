@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 
-import { resolveCss } from '../hooks/svg/css'
+import { resolveCss } from '../lib/svg/css'
 
 const fillOf = (fill: string) => {
   const out = resolveCss(`<svg xmlns="http://www.w3.org/2000/svg"><rect fill="${fill}"/></svg>`)

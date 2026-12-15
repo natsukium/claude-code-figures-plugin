@@ -1,4 +1,4 @@
-import type { FoundImage } from '../detect/tool-output'
+import type { FoundImage } from '../../lib/detect/tool-output'
 import type { Io } from '../io'
 import type { Registry } from '../renderers/index'
 import type { Artifact, CodeRequest, Renderer } from '../renderers/types'

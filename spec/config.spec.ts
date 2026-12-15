@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 
 import manifest from '../.claude-plugin/plugin.json' with { type: 'json' }
-import { parseConfig } from '../hooks/config'
+import { parseConfig } from '../lib/config'
 
 test('the renderers option is split on commas, trimmed, and empty entries dropped', () => {
   expect(parseConfig({ renderers: ' mmdc, ,mmdr ' }).renderers).toEqual(['mmdc', 'mmdr'])

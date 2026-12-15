@@ -1,5 +1,5 @@
 import { MissingCommand } from '../pipeline/exec'
-import { resolveCss } from '../svg/css'
+import { resolveCss } from '../../lib/svg/css'
 import { isDark } from '../theme'
 import { render } from '../vendor/pele.js'
 import { inkFor } from './ink'

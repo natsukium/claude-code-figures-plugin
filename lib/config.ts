@@ -9,7 +9,7 @@ export type Config = {
   maxRows: number
   toolImages: boolean
   toolImageMaxRows: number
-  /** Renderer ids in preference order; see renderers/index.ts. */
+  /** Renderer ids in preference order; see hooks/renderers/index.ts. */
   renderers: string[]
 }
 

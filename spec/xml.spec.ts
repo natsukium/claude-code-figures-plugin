@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 
-import { resolveCss } from '../hooks/svg/css'
+import { resolveCss } from '../lib/svg/css'
 
 type Node = { name: string; attrs: [string, string][]; children: (Node | string)[] } | string
 

@@ -1,4 +1,4 @@
-import type { Catalog } from '../detect/markdown'
+import type { Catalog } from '../../lib/detect/markdown'
 import { d2 } from './d2'
 import { graphviz } from './graphviz'
 import { mathjax } from './mathjax'

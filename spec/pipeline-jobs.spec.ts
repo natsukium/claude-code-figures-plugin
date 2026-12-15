@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 
-import type { FoundImage } from '../hooks/detect/tool-output'
+import type { FoundImage } from '../lib/detect/tool-output'
 import type { Io, RunResult } from '../hooks/io'
 import { type Outcome, Pipeline } from '../hooks/pipeline/index'
 import { createRegistry } from '../hooks/renderers/index'
