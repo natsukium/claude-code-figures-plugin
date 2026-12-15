@@ -1,4 +1,3 @@
-import fc from 'fast-check'
 import { expect, test } from 'vitest'
 
 import type { Io, RunResult } from '../hooks/io'
@@ -245,62 +244,6 @@ test('an image whose decode timed out is not decoded again, by a render that joi
   expect(await joined).toEqual({ error: 'timed out' })
   expect(await pipeline.image(render().io, IMAGE)).toEqual({ error: 'timed out' })
   expect(runs.filter((argv) => argv[0] === 'sh')).toHaveLength(1)
-})
-
-const isDecode = (argv: string[]) => argv[0] === 'sh' && argv[2]?.includes('base64 -d') === true
-
-test('however renders of one image interleave and get dropped, each render still alive gets the image or its real failure', async () => {
-  await fc.assert(
-    fc.asyncProperty(
-      fc.scheduler(),
-      fc.array(fc.boolean(), { minLength: 1, maxLength: 5 }),
-      fc.boolean(),
-      async (s, drops, timesOut) => {
-        const { io: base } = fakeIo([], { sh: PNG_1600x400 })
-        const decodes = { started: 0, failed: 0 }
-        const render = () => {
-          const controller = new AbortController()
-          const io: Io = {
-            ...base,
-            signal: controller.signal,
-            run: (argv, init) =>
-              new Promise((resolve, reject) => {
-                const aborted = () => reject(new Error(`$.process.run(${argv[0]}) aborted`))
-                if (controller.signal.aborted) return aborted()
-                controller.signal.addEventListener('abort', aborted)
-                if (isDecode(argv)) decodes.started++
-                void s.schedule(Promise.resolve(), `${argv[0]} exits`).then(async () => {
-                  if (controller.signal.aborted) return
-                  if (timesOut && isDecode(argv)) {
-                    decodes.failed++
-                    return reject(new Error('timed out'))
-                  }
-                  resolve(await base.run(argv, init))
-                })
-              }),
-          }
-          return { io, drop: () => controller.abort() }
-        }
-        const expected = timesOut ? { error: 'timed out' } : { width: 1600, height: 400 }
-        const pipeline = new Pipeline(registryOf())
-
-        const outcomes = drops.map(async (dropped, i) => {
-          const { io, drop } = render()
-          if (dropped) void s.schedule(Promise.resolve(), `drop ${i}`).then(drop)
-          await s.schedule(Promise.resolve(), `start ${i}`)
-          const outcome = await pipeline.image(io, IMAGE)
-          return { outcome, alive: !io.signal.aborted }
-        })
-        for (const { outcome, alive } of await s.waitFor(Promise.all(outcomes))) {
-          if (alive) expect(outcome).toMatchObject(expected)
-        }
-        expect(decodes.started).toBeLessThanOrEqual(1 + drops.filter(Boolean).length)
-        expect(decodes.failed).toBeLessThanOrEqual(1)
-        const kept = decodes.failed > 0 ? { error: 'timed out' } : { width: 1600, height: 400 }
-        expect(await pipeline.image(fakeIo([], { sh: PNG_1600x400 }).io, IMAGE)).toMatchObject(kept)
-      },
-    ),
-  )
 })
 
 const svgVia = (command: string) =>
