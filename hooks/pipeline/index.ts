@@ -19,13 +19,31 @@ const DECODE = 'base64 -d > "$1.$$" && mv "$1.$$" "$1" || { s=$?; rm -f "$1.$$";
 const failed = (error: unknown): Outcome => ({ error: error instanceof Error ? error.message : String(error) })
 const settle = (pending: Promise<Outcome>): Promise<Outcome> => pending.catch(failed)
 
+class Lookup<T> {
+  #held: { signal: AbortSignal; value: Promise<T> } | undefined
+
+  // A dropped render must not look again: its calls reject at once, so it
+  // would loop starting lookups that fail.
+  async get(io: Io, make: () => Promise<T>): Promise<T> {
+    for (;;) {
+      const held = (this.#held ??= { signal: io.signal, value: make() })
+      try {
+        return await held.value
+      } catch (error) {
+        if (this.#held === held) this.#held = undefined
+        if (io.signal.aborted || !held.signal.aborted) throw error
+      }
+    }
+  }
+}
+
 export class Pipeline {
   readonly #registry: Registry
   readonly #code = new Memo<Outcome>()
   readonly #images = new Memo<Outcome>()
   #canRasterizeSvg = true
-  #sansSerif: { signal: AbortSignal; family: Promise<string | undefined> } | undefined
-  #dir: Promise<string> | undefined
+  readonly #sansSerif = new Lookup<string | undefined>()
+  readonly #dir = new Lookup<string>()
 
   constructor(registry: Registry) {
     this.#registry = registry
@@ -117,35 +135,30 @@ export class Pipeline {
     }
   }
 
-  // A dropped render must not look the family up again: its runs reject at
-  // once, so it would loop starting lookups that fail. A lookup that failed
-  // in a live render, as fc-match does when building fontconfig's cache
-  // takes past its timeout, is forgotten rather than kept: resvg's own
-  // family is Arial, which most Linux systems lack, so keeping the failure
-  // would drop the text of every diagram for the rest of the session. The
-  // cost is that, while fc-match keeps timing out, each diagram not yet
-  // cached waits out the timeout again before it is drawn.
+  // The family is optional, so a lookup that fails in a live render, as
+  // fc-match does when building fontconfig's cache takes past its timeout,
+  // leaves this diagram in resvg's own family. The next render looks again
+  // rather than keep the failure: resvg's own family is Arial, which most
+  // Linux systems lack, so their diagrams would lose their text. The cost is
+  // that, while fc-match keeps timing out, each diagram not yet cached waits
+  // out the timeout again before it is drawn.
   async #sansSerifFamily(io: Io, exec: Exec): Promise<string | undefined> {
-    for (;;) {
-      const lookup = (this.#sansSerif ??= { signal: io.signal, family: sansSerifFamily(exec) })
-      try {
-        return await lookup.family
-      } catch (error) {
-        if (io.signal.aborted) throw error
-        if (this.#sansSerif === lookup) this.#sansSerif = undefined
-        if (!lookup.signal.aborted) return undefined
-      }
+    try {
+      return await this.#sansSerif.get(io, () => sansSerifFamily(exec))
+    } catch (error) {
+      if (io.signal.aborted) throw error
+      return undefined
     }
   }
 
   // resvg, mmdr and base64 -d do not create the directory they write to;
   // io.write does.
   #cacheDir(io: Io): Promise<string> {
-    this.#dir ??= cacheDir(io).then(async (dir) => {
+    return this.#dir.get(io, async () => {
+      const dir = await cacheDir(io)
       await io.write(`${dir}/.keep`, '')
       return dir
     })
-    return this.#dir
   }
 
   async #rendered(io: Io, path: string, zoom: number): Promise<Rendered> {

@@ -185,8 +185,14 @@ class Session {
       exists: async () => false,
       readText: async () => '',
       readBase64: async () => PNG_1600x400,
-      write: async () => undefined,
-      tmpdir: async () => '/tmp',
+      // The engine may reject any $ call of a dropped dispatch, not only its runs.
+      write: async () => {
+        if (signal.aborted) throw new Error('$.fs.write aborted')
+      },
+      tmpdir: async () => {
+        if (signal.aborted) throw new Error('$.env.get aborted')
+        return '/tmp'
+      },
       colorfgbg: async () => undefined,
       claudeTheme: async () => 'dark',
       messages: async () => [],
