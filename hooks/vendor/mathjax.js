@@ -732,7 +732,7 @@ var y = "_inherit_", Ze = class {
 		return !0;
 	}
 	get arity() {
-		return Infinity;
+		return 1e400;
 	}
 	get isInferred() {
 		return !1;
@@ -751,7 +751,7 @@ var y = "_inherit_", Ze = class {
 	appendChild(e) {
 		if (this.arity < 0) return this.childNodes[0].appendChild(e), e;
 		if (e.isInferred) {
-			if (this.arity === Infinity) return e.childNodes.forEach((e) => super.appendChild(e)), e;
+			if (this.arity === 1e400) return e.childNodes.forEach((e) => super.appendChild(e)), e;
 			let t = e;
 			e = this.factory.create("mrow"), e.setChildren(t.childNodes), e.attributes = t.attributes;
 			for (let n of t.getPropertyNames()) e.setProperty(n, t.getProperty(n));
@@ -811,7 +811,7 @@ var y = "_inherit_", Ze = class {
 		}
 		this.attributes.getExplicit("displaystyle") === void 0 && this.attributes.setInherited("displaystyle", n), this.attributes.getExplicit("scriptlevel") === void 0 && this.attributes.setInherited("scriptlevel", r), i && this.setProperty("texprimestyle", i);
 		let o = this.arity;
-		if (o >= 0 && o !== Infinity && (o === 1 && this.childNodes.length === 0 || o !== 1 && this.childNodes.length !== o)) {
+		if (o >= 0 && o !== 1e400 && (o === 1 && this.childNodes.length === 0 || o !== 1 && this.childNodes.length !== o)) {
 			if (o < this.childNodes.length) this.childNodes = this.childNodes.slice(0, o);
 			else for (; this.childNodes.length < o;) this.appendChild(this.factory.create("mrow"));
 		}
@@ -847,7 +847,7 @@ var y = "_inherit_", Ze = class {
 		if (e === null) return;
 		this.verifyAttributes(e);
 		let t = this.arity;
-		e.checkArity && t >= 0 && t !== Infinity && (t === 1 && this.childNodes.length === 0 || t !== 1 && this.childNodes.length !== t) && this.mError("Wrong number of children for \"" + this.kind + "\" node", e, !0), this.verifyChildren(e);
+		e.checkArity && t >= 0 && t !== 1e400 && (t === 1 && this.childNodes.length === 0 || t !== 1 && this.childNodes.length !== t) && this.mError("Wrong number of children for \"" + this.kind + "\" node", e, !0), this.verifyChildren(e);
 	}
 	verifyAttributes(e) {
 		if (e.checkAttributes) {
@@ -3350,7 +3350,7 @@ var j = {
 	UNIT_CASES: new vt([
 		["em", 1],
 		["ex", .43],
-		["pt", 1 / 10],
+		["pt", .1],
 		["pc", 1.2],
 		["px", yt / bt],
 		["in", yt],
@@ -5786,7 +5786,7 @@ var Rn = class extends N {
 			if (n === "solid") return D.setAttribute(e, "data-frame-styles", ""), e = this.create("node", "menclose", [e], {
 				notation: Array.from(t.keys()).join(" "),
 				"data-padding": 0
-			}), e;
+			});
 		}
 		let r = mn.map((e) => t.get(e) || "none").join(" ");
 		return D.setAttribute(e, "data-frame-styles", r), e;
@@ -5965,8 +5965,8 @@ var Rn = class extends N {
 }, rr = {
 	em: 1,
 	ex: .431,
-	pt: 1 / 10,
-	pc: 12 / 10,
+	pt: .1,
+	pc: 1.2,
 	mu: 1 / 18
 }, L = {
 	veryverythinmathspace: 1 / 18,
@@ -6021,7 +6021,7 @@ var sr = 1.2 / .85, cr = {
 	href: 1,
 	style: 1
 };
-function lr(e, t = Infinity) {
+function lr(e, t = 1e400) {
 	let n = e.replace(/\s+/g, "").split("").map((e) => {
 		let t = {
 			t: "top",
@@ -8867,7 +8867,7 @@ var Ar = class {
 		} else n = !1, a.isKind("mstyle") && !a.attributes.get("style") && !a.attributes.hasExplicit("mathbackground") || a.isKind("semantics") ? (this.markInlineBreaks(a.childNodes[0]), a.getProperty("process-breaks") && (a.setProperty("inline-breaks", !0), a.childNodes[0].setProperty("inline-breaks", !0), e.parent.setProperty("process-breaks", "true"))) : a.isKind("mrow") && a.attributes.get("data-semantic-added") && (this.markInlineBreaks(a), a.getProperty("process-breaks") && (a.setProperty("inline-breaks", !0), e.parent.setProperty("process-breaks", "true")));
 	}
 	markInlineBreak(e, t, n, r, i, a = null) {
-		return i.setProperty("breakable", !0), t && n !== "newline" ? (i.setProperty("forcebreak", !0), a?.setProperty("forcebreak", !0)) : (i.removeProperty("forcebreak"), a?.removeProperty("forcebreak"), n === "newline" && i.setProperty("newline", !0)), e ||= (r.setProperty("process-breaks", !0), r.parent.setProperty("process-breaks", !0), !0), e;
+		return i.setProperty("breakable", !0), t && n !== "newline" ? (i.setProperty("forcebreak", !0), a?.setProperty("forcebreak", !0)) : (i.removeProperty("forcebreak"), a?.removeProperty("forcebreak"), n === "newline" && i.setProperty("newline", !0)), e ||= (r.setProperty("process-breaks", !0), r.parent.setProperty("process-breaks", !0), !0);
 	}
 	unmarkInlineBreaks(e) {
 		if (e && (e.removeProperty("forcebreak"), e.removeProperty("breakable"), e.coreMO().removeProperty("forcebreak"), e.getProperty("process-breaks"))) {
@@ -10247,7 +10247,7 @@ function ti(e) {
 		}
 		getStretchedVariant(e, t = !1) {
 			if (this.stretch.dir === H.None) return;
-			let n = this.getWH(e), r = this.getSize("minsize", 0), i = this.getSize("maxsize", Infinity), a = this.node.getProperty("mathaccent");
+			let n = this.getWH(e), r = this.getSize("minsize", 0), i = this.getSize("maxsize", 1e400), a = this.node.getProperty("mathaccent");
 			n = Math.max(r, Math.min(i, n));
 			let o = this.font.params.delimiterfactor / 1e3, s = this.font.params.delimitershortfall, c = r || t ? n : a ? Math.min(n / o, n + s) : Math.max(n * o, n - s), l = this.getText().codePointAt(0), u = this.stretch;
 			this.size &&= (this.stretch = u = this.font.getDelimiter(l), null);
@@ -11326,7 +11326,7 @@ function Ii(e) {
 			let i = this.font.params, a = 3 * i.rule_thickness, o = this.length2em(this.node.attributes.get("subscriptshift"), i.sub2), s = this.baseCharZero(r.d * this.baseScale + i.sub_drop * e.rscale), c = t.d * t.rscale, l = e.h * e.rscale, [u, d] = [this.getU(), Math.max(s, o)], f = u - c - (l - d);
 			if (f < a) {
 				d += a - f;
-				let e = 4 / 5 * i.x_height - (u - c);
+				let e = .8 * i.x_height - (u - c);
 				e > 0 && (u += e, d -= e);
 			}
 			return u = Math.max(this.length2em(this.node.attributes.get("superscriptshift"), u), u), d = Math.max(this.length2em(this.node.attributes.get("subscriptshift"), d), d), f = u - c - (l - d), this.UVQ = [
@@ -11417,11 +11417,11 @@ function Li(e) {
 		}
 		getV() {
 			let e = this.baseCore, t = e.getLineBBox(e.breakCount), n = this.scriptChild.getOuterBBox(), r = this.font.params, i = this.length2em(this.node.attributes.get("subscriptshift"), r.sub1);
-			return Math.max(this.baseCharZero(t.d * this.baseScale + r.sub_drop * n.rscale), i, n.h * n.rscale - 4 / 5 * r.x_height);
+			return Math.max(this.baseCharZero(t.d * this.baseScale + r.sub_drop * n.rscale), i, n.h * n.rscale - .8 * r.x_height);
 		}
 		getU() {
 			let e = this.baseCore, t = e.getLineBBox(e.breakCount), n = this.scriptChild.getOuterBBox(), r = this.font.params, i = this.node.attributes.getList("displaystyle", "superscriptshift"), a = this.node.getProperty("texprimestyle") ? r.sup3 : i.displaystyle ? r.sup1 : r.sup2, o = this.length2em(i.superscriptshift, a);
-			return Math.max(this.baseCharZero(t.h * this.baseScale - r.sup_drop * n.rscale), o, n.d * n.rscale + 1 / 4 * r.x_height);
+			return Math.max(this.baseCharZero(t.h * this.baseScale - r.sup_drop * n.rscale), o, n.d * n.rscale + .25 * r.x_height);
 		}
 		hasMovableLimits() {
 			let e = this.node.attributes.get("displaystyle"), t = this.baseChild.coreMO().node;
@@ -12236,7 +12236,7 @@ function la(e) {
 				baseline: o[e] + c,
 				axis: o[e] + c - .25
 			};
-			return s += u[t] || 0, s;
+			return s += u[t] || 0;
 		}
 		getFrameSpacing() {
 			let e = this.fframe ? this.convertLengths(this.getAttributeArray("framespacing")) : [0, 0];
@@ -21954,9 +21954,9 @@ var gs = function(e, t, n, r) {
 	getMathItemsWithin(e) {
 		Array.isArray(e) || (e = [e]);
 		let t = this.adaptor, n = [], r = t.getElements(e, this.document);
-		ITEMS: for (let e of this.math) for (let i of r) if (e.start.node && t.contains(i, e.start.node)) {
+		e: for (let e of this.math) for (let i of r) if (e.start.node && t.contains(i, e.start.node)) {
 			n.push(e);
-			continue ITEMS;
+			continue e;
 		}
 		return n;
 	}
@@ -24709,7 +24709,7 @@ new rn("Braket-macros", {
 		"⟨",
 		"⟩",
 		!1,
-		Infinity
+		1e400
 	],
 	set: [
 		fc.Braket,
@@ -24733,7 +24733,7 @@ new rn("Braket-macros", {
 		"⟨",
 		"⟩",
 		!0,
-		Infinity
+		1e400
 	],
 	Set: [
 		fc.Braket,
