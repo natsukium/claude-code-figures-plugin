@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import type { Io } from '../hooks/io'
 
 import { cacheDir, cacheKey, expire } from '../hooks/pipeline/cache'
-import { pngSize } from '../hooks/pipeline/png'
+import { pngSize } from '../lib/png'
 
 test('cacheKey is the SHA-256 of the canonical JSON', () => {
   // sha256('"abc"')
