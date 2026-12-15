@@ -34,24 +34,35 @@ export class Pipeline {
   // a cached block again with the newly preferred one.
   code(io: Io, request: CodeRequest): Promise<Outcome> {
     const key = cacheKey({ ...request, renderers: this.#registry.chain(request.lang).map((r) => r.id) })
-    return this.#code.get(key, () => settle(this.#renderCode(io, request, key)))
+    return this.#shared(this.#code, key, io, (io) => this.#renderCode(io, request, key))
+  }
+
+  image(io: Io, image: FoundImage): Promise<Outcome> {
+    return this.#shared(this.#images, image.base64, io, (io) => this.#materialize(io, image))
   }
 
   // A job's runs belong to the render that started it, and the engine aborts
-  // them when it drops that render. Only such a job rejects, so #images forgets
-  // it, and a render that only joined it asks again, while any other failure is
-  // kept as an error so the image is not decoded again on every render.
-  image(io: Io, image: FoundImage): Promise<Outcome> {
+  // them when it drops that render. Only such a job rejects, so the memo
+  // forgets it, and a render that only joined it asks again, while any other
+  // failure is kept as an error so it is not run again on every render. An
+  // error outcome after the abort counts as the drop too: a renderer may turn
+  // its aborted run into an error of its own.
+  #shared(memo: Memo<Outcome>, key: string, io: Io, make: (io: Io) => Promise<Outcome>): Promise<Outcome> {
     let started = false
-    const job = this.#images.get(image.base64, () => {
+    const job = memo.get(key, async () => {
       started = true
-      return this.#materialize(io, image).catch((error: unknown) => {
+      let outcome: Outcome
+      try {
+        outcome = await make(io)
+      } catch (error) {
         if (io.signal.aborted) throw error
         return failed(error)
-      })
+      }
+      if (io.signal.aborted && 'error' in outcome) throw new Error(outcome.error)
+      return outcome
     })
     if (started) return settle(job)
-    return job.catch((error: unknown) => (io.signal.aborted ? failed(error) : this.image(io, image)))
+    return job.catch((error: unknown) => (io.signal.aborted ? failed(error) : this.#shared(memo, key, io, make)))
   }
 
   async #renderCode(io: Io, request: CodeRequest, key: string): Promise<Outcome> {
