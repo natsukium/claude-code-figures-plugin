@@ -32,6 +32,7 @@ const fakeIo = (missing: string[] = [], stdout: Record<string, string> = {}) => 
     messages: async () => [],
     toast: () => undefined,
     pluginRoot: '/plugin',
+    signal: new AbortController().signal,
   }
   return { io, runs }
 }
@@ -150,38 +151,97 @@ test('the same block under another renderer order is cached apart', async () => 
   expect(await path(['a', 'b'])).toBe(await path(['a', 'b']))
 })
 
-const DROPPED = '$.process.run(sh) aborted'
+const IMAGE = { base64: PNG_1600x400, mime: 'image/png' }
 
-// The engine rejects the runs of a render it dropped.
-const droppingFirstRun = (io: Io): Io => {
-  let dropped = false
-  return {
-    ...io,
-    run: async (argv, init) => {
-      if (dropped) return io.run(argv, init)
-      dropped = true
-      throw new Error(DROPPED)
-    },
+/**
+ * Renders of one image whose process runs wait until `finish()`. `drop(render)`
+ * does what the engine does to a superseded render: it aborts the render's
+ * signal, then rejects the runs the render still has in flight.
+ */
+const renders = (fail?: (argv: string[]) => Error | undefined) => {
+  const { io: base, runs } = fakeIo([], { sh: PNG_1600x400 })
+  let finish!: () => void
+  const finished = new Promise<void>((resolve) => (finish = resolve))
+  const render = () => {
+    const controller = new AbortController()
+    const io: Io = {
+      ...base,
+      signal: controller.signal,
+      run: (argv, init) =>
+        new Promise((resolve, reject) => {
+          const aborted = () => reject(new Error(`$.process.run(${argv[0]}) aborted`))
+          if (controller.signal.aborted) return aborted()
+          controller.signal.addEventListener('abort', aborted)
+          void finished.then(async () => {
+            const error = fail?.(argv)
+            if (error === undefined) return resolve(await base.run(argv, init))
+            runs.push(argv)
+            reject(error)
+          })
+        }),
+    }
+    return { io, drop: () => controller.abort() }
   }
+  return { render, finish, runs }
+}
+
+const settled = async () => {
+  for (let i = 0; i < 50; i++) await Promise.resolve()
 }
 
 test('an image whose render was dropped is drawn by the next render, not kept as an error', async () => {
-  const io = droppingFirstRun(fakeIo([], { sh: PNG_1600x400 }).io)
+  const { render, finish } = renders()
   const pipeline = new Pipeline(registryOf())
-  const image = { base64: PNG_1600x400, mime: 'image/png' }
+  const first = render()
 
-  expect(await pipeline.image(io, image)).toEqual({ error: DROPPED })
-  expect(await pipeline.image(io, image)).toMatchObject({ width: 1600, height: 400 })
+  const dropped = pipeline.image(first.io, IMAGE)
+  first.drop()
+  expect(await dropped).toEqual({ error: '$.process.run(sh) aborted' })
+
+  finish()
+  expect(await pipeline.image(render().io, IMAGE)).toMatchObject({ width: 1600, height: 400 })
 })
 
 test('a render that joined the job of a dropped render draws the image itself', async () => {
-  const io = droppingFirstRun(fakeIo([], { sh: PNG_1600x400 }).io)
+  const { render, finish } = renders()
   const pipeline = new Pipeline(registryOf())
-  const image = { base64: PNG_1600x400, mime: 'image/png' }
+  const [first, second] = [render(), render()]
 
-  const dropped = pipeline.image(io, image)
-  const joined = pipeline.image(io, image)
+  const dropped = pipeline.image(first.io, IMAGE)
+  const joined = pipeline.image(second.io, IMAGE)
+  first.drop()
+  await settled()
+  finish()
 
-  expect(await dropped).toEqual({ error: DROPPED })
+  expect(await dropped).toEqual({ error: '$.process.run(sh) aborted' })
   expect(await joined).toMatchObject({ width: 1600, height: 400 })
+})
+
+test('a render still alive draws the image after the two renders before it are dropped in turn', async () => {
+  const { render, finish } = renders()
+  const pipeline = new Pipeline(registryOf())
+  const [first, second, third] = [render(), render(), render()]
+
+  const outcomes = [first, second, third].map((r) => pipeline.image(r.io, IMAGE))
+  first.drop()
+  await settled()
+  second.drop()
+  await settled()
+  finish()
+
+  expect(await outcomes[2]).toMatchObject({ width: 1600, height: 400 })
+})
+
+test('an image whose decode timed out is not decoded again, by a render that joined it or a later one', async () => {
+  const { render, finish, runs } = renders((argv) => (argv[0] === 'sh' ? new Error('timed out') : undefined))
+  const pipeline = new Pipeline(registryOf())
+
+  const started = pipeline.image(render().io, IMAGE)
+  const joined = pipeline.image(render().io, IMAGE)
+  finish()
+
+  expect(await started).toEqual({ error: 'timed out' })
+  expect(await joined).toEqual({ error: 'timed out' })
+  expect(await pipeline.image(render().io, IMAGE)).toEqual({ error: 'timed out' })
+  expect(runs.filter((argv) => argv[0] === 'sh')).toHaveLength(1)
 })

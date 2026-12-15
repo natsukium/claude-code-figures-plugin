@@ -15,8 +15,8 @@ export type Outcome = Rendered | { error: string } | { skipped: true }
 // the part-written file and exits with the failing command's code.
 const DECODE = 'base64 -d > "$1.$$" && mv "$1.$$" "$1" || { s=$?; rm -f "$1.$$"; exit $s; }'
 
-const settle = (pending: Promise<Outcome>): Promise<Outcome> =>
-  pending.catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }))
+const failed = (error: unknown): Outcome => ({ error: error instanceof Error ? error.message : String(error) })
+const settle = (pending: Promise<Outcome>): Promise<Outcome> => pending.catch(failed)
 
 export class Pipeline {
   readonly #registry: Registry
@@ -38,16 +38,20 @@ export class Pipeline {
   }
 
   // A job's runs belong to the render that started it, and the engine aborts
-  // them when that render is dropped. #images forgets a job that threw, and a
-  // render that only joined one starts its own once, so it still draws.
+  // them when it drops that render. Only such a job rejects, so #images forgets
+  // it, and a render that only joined it asks again, while any other failure is
+  // kept as an error so the image is not decoded again on every render.
   image(io: Io, image: FoundImage): Promise<Outcome> {
-    const make = () => this.#materialize(io, image)
     let started = false
     const job = this.#images.get(image.base64, () => {
       started = true
-      return make()
+      return this.#materialize(io, image).catch((error: unknown) => {
+        if (io.signal.aborted) throw error
+        return failed(error)
+      })
     })
-    return settle(started ? job : job.catch(() => this.#images.get(image.base64, make)))
+    if (started) return settle(job)
+    return job.catch((error: unknown) => (io.signal.aborted ? failed(error) : this.image(io, image)))
   }
 
   async #renderCode(io: Io, request: CodeRequest, key: string): Promise<Outcome> {

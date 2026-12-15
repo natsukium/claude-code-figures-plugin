@@ -21,4 +21,6 @@ export type Io = {
   messages(): Promise<readonly SessionMessage[]>
   toast(text: string): unknown
   pluginRoot: string
+  /** Aborts when the engine drops the dispatch this Io was made for; it rejects the dispatch's runs after. */
+  signal: AbortSignal
 }

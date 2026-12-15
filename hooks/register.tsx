@@ -17,7 +17,7 @@ const selected = atom({ plugin: 'figures', key: 'selected' } as const, null)
 // would redraw every transcript row this plugin draws as well.
 const opened = atom({ plugin: 'figures', key: 'opened' } as const, 0)
 
-function ioOf($: EngineInterface): Io {
+function ioOf($: EngineInterface, signal: AbortSignal): Io {
   return {
     run: (argv, init) => $.process.run(argv, init),
     exists: (path) => $.fs.exists(path),
@@ -30,6 +30,7 @@ function ioOf($: EngineInterface): Io {
     messages: () => $.session.messages(),
     toast: (text) => $.ui.toast(text),
     pluginRoot: $.plugin.root,
+    signal,
   }
 }
 
@@ -39,7 +40,7 @@ export const register: Register = (on, options) => {
   const figures: Figures = { config, registry, pipeline: new Pipeline(registry), sent: new Memo(), groups: new Map() }
 
   on('session.start', async ($, e, next) => {
-    const io = ioOf($)
+    const io = ioOf($, next.signal)
     await expire(io, await cacheDir(io))
     await $.command.register({ name: PANE, description: 'Browse the diagrams and images drawn in this session' })
     if (registry.unknown.length > 0) {
@@ -48,9 +49,9 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  on('command.run', { command: PANE }, async ($) => {
+  on('command.run', { command: PANE }, async ($, _e, next) => {
     const selection = await $.ui.selection()
-    const index = selection && selectedIn(await gallery(ioOf($), figures), selection, figures.groups)
+    const index = selection && selectedIn(await gallery(ioOf($, next.signal), figures), selection, figures.groups)
     if (index !== undefined) await update($, selected, () => index)
     await update($, opened, (n) => n + 1)
     // The pane is where a picture too small inline is enlarged, so it asks for
@@ -70,13 +71,13 @@ export const register: Register = (on, options) => {
     if (e.surface !== 'terminal') return next(e)
     await read($, opened)
     const selection = { index: await read($, selected), set: (index: number) => update($, selected, () => index) }
-    return drawPane(ioOf($), figures, $.ui.resolve(e), e.props, viewportOf(e), selection)
+    return drawPane(ioOf($, next.signal), figures, $.ui.resolve(e), e.props, viewportOf(e), selection)
   })
 
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     if (e.surface !== 'terminal') return next(e)
     const el = $.ui.resolve(e)
-    return under(el, () => next(e), await replyPictures(ioOf($), figures, el, e.props.text, viewportOf(e)))
+    return under(el, () => next(e), await replyPictures(ioOf($, next.signal), figures, el, e.props.text, viewportOf(e)))
   })
 
   // SendUserFile's ToolUse row draws nothing of its own, so a picture hung
@@ -84,14 +85,14 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
     if (e.surface !== 'terminal' || e.props.tool !== 'SendUserFile' || e.props.isErrored) return next(e)
     const el = $.ui.resolve(e)
-    return under(el, () => next(e), await toolUsePictures(ioOf($), figures, el, e.props, viewportOf(e)))
+    return under(el, () => next(e), await toolUsePictures(ioOf($, next.signal), figures, el, e.props, viewportOf(e)))
   })
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     if (e.surface !== 'terminal' || e.props.isRunning || e.props.output === undefined) return next(e)
     if (e.props.tool === 'SendUserFile') return next(e)
     const el = $.ui.resolve(e)
-    return under(el, () => next(e), await toolUsePictures(ioOf($), figures, el, e.props, viewportOf(e)))
+    return under(el, () => next(e), await toolUsePictures(ioOf($, next.signal), figures, el, e.props, viewportOf(e)))
   })
 
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
@@ -103,7 +104,11 @@ export const register: Register = (on, options) => {
       )
     }
     const el = $.ui.resolve(e)
-    return under(el, () => next(e), await toolGroupPictures(ioOf($), figures, el, e.props.calls, viewportOf(e)))
+    return under(
+      el,
+      () => next(e),
+      await toolGroupPictures(ioOf($, next.signal), figures, el, e.props.calls, viewportOf(e)),
+    )
   })
 }
 

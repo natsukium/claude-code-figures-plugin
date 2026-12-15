@@ -28,8 +28,7 @@ export async function expire(io: Io, dir: string, days = 7): Promise<void> {
 
 /**
  * One promise per key, so a picture drawn again while rendering joins the first
- * render. A promise that rejects is forgotten and the next caller starts again,
- * since the engine rejects a run when the render that started it is dropped.
+ * render. A promise that rejects is forgotten and the next caller starts again.
  */
 export class Memo<T> {
   readonly #entries = new Map<string, Promise<T>>()
