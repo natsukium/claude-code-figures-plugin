@@ -1,10 +1,10 @@
-// node_modules/.pnpm/@noble+hashes@2.4.0/node_modules/@noble/hashes/_u64.js
+// node_modules/.pnpm/@noble+hashes@2.5.0/node_modules/@noble/hashes/_u64.js
 var e = (e) => e / 2 ** 32 | 0, t = (e) => e >>> 0;
 function n(n, r, i, a) {
 	let o = e(i), s = t(i);
 	n.setUint32(r, a ? s : o, a), n.setUint32(r + 4, a ? o : s, a);
 }
-// node_modules/.pnpm/@noble+hashes@2.4.0/node_modules/@noble/hashes/utils.js
+// node_modules/.pnpm/@noble+hashes@2.5.0/node_modules/@noble/hashes/utils.js
 function r(e) {
 	return e instanceof Uint8Array || ArrayBuffer.isView(e) && e.constructor.name === "Uint8Array" && "BYTES_PER_ELEMENT" in e && e.BYTES_PER_ELEMENT === 1;
 }
@@ -14,55 +14,55 @@ function a(e, t = "") {
 	if (!Number.isSafeInteger(e) || e < 0) throw RangeError(i(t) + "expected integer >= 0, got " + e);
 	return e;
 }
-function o(e, t, n = "") {
+function o(e, t = "") {
+	if (typeof e != "boolean") throw TypeError(i(t) + "expected boolean, got type=" + typeof e);
+	return e;
+}
+function s(e, t, n = "") {
 	if (r(e) && (t === void 0 || e.length === t)) return e;
 	t !== void 0 && a(t, "length");
 	let o = r(e), s = t === void 0 ? "" : ` of length ${t}`, c = o ? `length=${e.length}` : `type=${typeof e}`, l = i(n) + "expected Uint8Array" + s + ", got " + c;
 	throw o ? RangeError(l) : TypeError(l);
 }
-var s = (e, t) => {
-	if (typeof e != "object" || !e || Array.isArray(e)) throw TypeError((t === "object" ? "" : `"${t}" `) + "expected object, got type=" + typeof e);
-}, c = (e, t) => {
-	s(e, t);
-	let n = Object.getPrototypeOf(e);
-	if (n !== Object.prototype && n !== null) throw TypeError(`"${t}" expected plain object`);
-	if (Object.hasOwn(e, "__proto__")) throw TypeError(`"${t}.__proto__" is not allowed`);
-};
-function l(e, t = !0) {
+function c(e, t = !0) {
+	if (t !== !0 && t !== !1) throw TypeError("\"checkFinished\" expected boolean, got type=" + typeof t);
 	if (e.destroyed) throw Error("hash was destroyed");
 	if (t && e.finished) throw Error("digest() was already called");
 }
-function u(e, t) {
-	o(e, void 0, "output");
+function l(e, t) {
+	s(e, void 0, "output");
 	let n = t.outputLen;
 	if (!(e.length >= n)) throw RangeError("\"output\" expected length >= " + n);
 }
-function d(...e) {
-	for (let t = 0; t < e.length; t++) e[t].fill(0);
-}
-function f(e) {
+function u(e) {
 	return new DataView(e.buffer, e.byteOffset, e.byteLength);
 }
-function p(e, t) {
-	return e << 32 - t | e >>> t;
+var d = typeof Uint8Array.from([]).toHex == "function" && typeof Uint8Array.fromHex == "function", f = /* @__PURE__ */ Array.from({ length: 256 }, (e, t) => t.toString(16).padStart(2, "0"));
+function p(e) {
+	if (s(e), d) return e.toHex();
+	let t = [], n = "";
+	for (let r of e) t.push(f[r]), t.length === 4096 && (n += t.join(""), t.length = 0);
+	return n + t.join("");
 }
-var m = typeof Uint8Array.from([]).toHex == "function" && typeof Uint8Array.fromHex == "function", h = /* @__PURE__ */ Array.from({ length: 256 }, (e, t) => t.toString(16).padStart(2, "0"));
-function g(e) {
-	if (o(e), m) return e.toHex();
-	let t = "";
-	for (let n = 0; n < e.length; n++) t += h[e[n]];
-	return t;
+function m(e, t, n, r = !1) {
+	let i = Uint8Array.prototype, a = Object.getPrototypeOf, o = ArrayBuffer.isView, s = Object.prototype.hasOwnProperty, c = Object.getOwnPropertyDescriptor(a(i), Symbol.toStringTag).get;
+	return Object.freeze(Object.assign((l, u) => r && u !== void 0 || !o(l) || a(l) !== i || c.call(l) !== "Uint8Array" || s.call(l, "length") || s.call(l, "buffer") || s.call(l, "byteOffset") || s.call(l, "byteLength") || l.length > t ? e(l, u) : n(l, l.length), e));
 }
-function _(e, t, n = "opts") {
-	return c(e, "defaults"), t !== void 0 && c(t, n), Object.assign(Object.create(null), e, t);
+function h(e, t, n) {
+	let r = t(void 0);
+	return e.outputLen = r.outputLen, e.blockLen = r.blockLen, e.canXOF = r.canXOF, e.create = (e) => t(e), n && Object.assign(e, n), Object.freeze(e);
 }
-function v(e, t = {}) {
-	if (typeof e != "function") throw TypeError("\"hashCons\" expected function, got type=" + typeof e);
-	t = _({}, t, "info");
-	let n = (t, n) => e(n).update(t).digest(), r = e(void 0);
-	return n.outputLen = r.outputLen, n.blockLen = r.blockLen, n.canXOF = r.canXOF, n.create = (t) => e(t), Object.assign(n, t), Object.freeze(n);
+function g(e, t) {
+	return h((t, n) => {
+		let r = e(n);
+		try {
+			return r.update(t).digest();
+		} catch (e) {
+			throw r.destroy(), e;
+		}
+	}, e, t);
 }
-var y = (e) => ({ oid: Uint8Array.from([
+var _ = (e) => ({ oid: Uint8Array.from([
 	6,
 	9,
 	96,
@@ -74,15 +74,7 @@ var y = (e) => ({ oid: Uint8Array.from([
 	4,
 	2,
 	e
-]) });
-// node_modules/.pnpm/@noble+hashes@2.4.0/node_modules/@noble/hashes/_md.js
-function b(e, t, n) {
-	return e & t ^ ~e & n;
-}
-function x(e, t, n) {
-	return e & t ^ e & n ^ t & n;
-}
-var S = class {
+]) }), v = class {
 	blockLen;
 	outputLen;
 	canXOF = !1;
@@ -95,28 +87,35 @@ var S = class {
 	pos = 0;
 	destroyed = !1;
 	constructor(e, t, n, r) {
-		this.blockLen = e, this.outputLen = t, this.padOffset = n, this.isLE = r, this.buffer = new Uint8Array(e), this.view = f(this.buffer);
+		a(e, "blockLen"), a(t, "outputLen"), a(n, "padOffset"), o(r, "isLE"), this.blockLen = e, this.outputLen = t, this.padOffset = n, this.isLE = r, this.buffer = new Uint8Array(e), this.view = u(this.buffer);
 	}
 	update(e) {
-		l(this), o(e);
+		c(this), s(e);
 		let { view: t, buffer: n, blockLen: r } = this, i = e.length, a = !1;
 		for (let o = 0; o < i;) {
 			let s = Math.min(r - this.pos, i - o);
 			if (s === r) {
-				let t = f(e);
-				for (; r <= i - o; o += r) this.process(t, o);
+				if (i - o < 2 * r && e.byteLength - o >= r) {
+					n.set(i === r ? e : e.subarray(o, o + r)), this.process(t, 0), n.fill(0), o += r, a = !0;
+					continue;
+				}
+				let s = u(e);
+				for (; r <= i - o; o += r) this.process(s, o);
 				a = !0;
 			} else n.set(o === 0 && s === i ? e : e.subarray(o, o + s), this.pos), this.pos += s, o += s, this.pos === r && (this.process(t, 0), this.pos = 0, a = !0);
 		}
 		return this.length += e.length, a && this.roundClean(), this;
 	}
 	digestInto(e) {
-		l(this), u(e, this), this.finished = !0;
+		c(this), l(e, this), this.finished = !0;
 		let { buffer: t, view: r, blockLen: i, isLE: a } = this, { pos: o } = this;
 		t[o++] = 128, t.fill(0, o), this.padOffset > i - o && (this.process(r, 0), t.fill(0)), n(r, i - 8, this.length * 8, a), this.process(r, 0), this.roundClean();
-		let s = e === t ? r : f(e), c = this.outputLen, d = c / 4, p = this.get();
-		if (c % 4 || d > p.length) throw Error("invalid outputLen");
-		for (let e = 0; e < d; e++) s.setUint32(4 * e, p[e], a);
+		let s = this.outputLen, u = s / 4, d = this.get();
+		if (s % 4 || u > d.length) throw Error("invalid outputLen");
+		for (let t = 0, n = 0; t < u; t++, n += 4) {
+			let r = d[t];
+			a ? (e[n] = r, e[n + 1] = r >>> 8, e[n + 2] = r >>> 16, e[n + 3] = r >>> 24) : (e[n] = r >>> 24, e[n + 1] = r >>> 16, e[n + 2] = r >>> 8, e[n + 3] = r);
+		}
 	}
 	digest() {
 		let { buffer: e, outputLen: t } = this;
@@ -131,140 +130,111 @@ var S = class {
 	clone() {
 		return this._cloneInto();
 	}
-}, C = /* @__PURE__ */ Uint32Array.from([
-	0x6a09e667,
-	0xbb67ae85,
-	0x3c6ef372,
-	0xa54ff53a,
-	0x510e527f,
-	0x9b05688c,
-	528734635,
-	0x5be0cd19
-]), w = /* @__PURE__ */ Uint32Array.from([
-	0x428a2f98,
-	0x71374491,
-	0xb5c0fbcf,
-	0xe9b5dba5,
-	961987163,
-	0x59f111f1,
-	0x923f82a4,
-	0xab1c5ed5,
-	0xd807aa98,
-	310598401,
-	607225278,
-	0x550c7dc3,
-	0x72be5d74,
-	0x80deb1fe,
-	0x9bdc06a7,
-	0xc19bf174,
-	0xe49b69c1,
-	0xefbe4786,
-	0xfc19dc6,
-	604807628,
-	770255983,
-	0x4a7484aa,
-	0x5cb0a9dc,
-	0x76f988da,
-	0x983e5152,
-	0xa831c66d,
-	0xb00327c8,
-	0xbf597fc7,
-	0xc6e00bf3,
-	0xd5a79147,
-	0x6ca6351,
-	338241895,
-	666307205,
-	773529912,
-	0x4d2c6dfc,
-	0x53380d13,
-	0x650a7354,
-	0x766a0abb,
-	0x81c2c92e,
-	0x92722c85,
-	0xa2bfe8a1,
-	0xa81a664b,
-	0xc24b8b70,
-	0xc76c51a3,
-	0xd192e819,
-	0xd6990624,
-	0xf40e3585,
-	275423344,
-	430227734,
-	506948616,
-	659060556,
-	883997877,
-	958139571,
-	0x4ed8aa4a,
-	0x5b9cca4f,
-	0x682e6ff3,
-	0x748f82ee,
-	0x78a5636f,
-	0x84c87814,
-	0x8cc70208,
-	0x90befffa,
-	0xa4506ceb,
-	0xbef9a3f7,
-	0xc67178f2
-]), T = /* @__PURE__ */ new Uint32Array(64), E = class extends S {
-	A = 0;
-	B = 0;
-	C = 0;
-	D = 0;
-	E = 0;
-	F = 0;
-	G = 0;
-	H = 0;
+};
+function y(e, t, n) {
+	let r = 0;
+	for (let n = 2, i = 0; i < e.length; n++) {
+		let a = 2;
+		for (; n % a;) a++;
+		if (a === n) {
+			let a = t(n) % 1 * 2 ** 32 | 0;
+			e[i++] = a, r = (r << 5) - r + a | 0;
+		}
+	}
+	if (r !== n) throw Error("invalid SHA2 constants");
+	return e;
+}
+var b = /* @__PURE__ */ y(/* @__PURE__ */ new Uint32Array(8), Math.sqrt, -0x5a65adff), x = /* @__PURE__ */ y(/* @__PURE__ */ new Int32Array(64), Math.cbrt, -366505483), S = /* @__PURE__ */ new Int32Array(/* @__PURE__ */ new ArrayBuffer(64)), C = !1;
+function w(e, t, n) {
+	e[t] = n >>> 24, e[t + 1] = n >>> 16, e[t + 2] = n >>> 8, e[t + 3] = n;
+}
+var T = /* @__PURE__ */ new Int32Array(8);
+function E(e, t) {
+	let n = e[0], r = e[1], i = e[2], a = e[3], o = e[4], s = e[5], c = e[6], l = e[7], u = 0, d = 0;
+	for (let e = 0; e < 64; e += 2) {
+		let f = e & 15, p = t[f];
+		if (e >= 16) {
+			let e = t[f + 1 & 15], n = t[f + 14 & 15];
+			p = (p + ((e >>> 7 | e << 25) ^ (e >>> 18 | e << 14) ^ e >>> 3) | 0) + (t[f + 9 & 15] + ((n >>> 17 | n << 15) ^ (n >>> 19 | n << 13) ^ n >>> 10) | 0) | 0, t[f] = p;
+		}
+		u = ((l + x[e] | 0) + p | 0) + (c ^ o & (s ^ c)) | 0, u = u + ((o >>> 6 | o << 26) ^ (o >>> 11 | o << 21) ^ (o >>> 25 | o << 7)) | 0, d = ((n >>> 2 | n << 30) ^ (n >>> 13 | n << 19) ^ (n >>> 22 | n << 10)) + (n & r ^ i & (n ^ r)) | 0, l = c, c = s, s = o, o = a + u | 0, a = i, i = r, r = n, n = u + d | 0;
+		let m = e + 1 & 15, h = t[m];
+		if (e >= 16) {
+			let e = t[m + 1 & 15], n = t[m + 14 & 15];
+			h = (h + ((e >>> 7 | e << 25) ^ (e >>> 18 | e << 14) ^ e >>> 3) | 0) + (t[m + 9 & 15] + ((n >>> 17 | n << 15) ^ (n >>> 19 | n << 13) ^ n >>> 10) | 0) | 0, t[m] = h;
+		}
+		u = ((l + x[e + 1] | 0) + h | 0) + (c ^ o & (s ^ c)) | 0, u = u + ((o >>> 6 | o << 26) ^ (o >>> 11 | o << 21) ^ (o >>> 25 | o << 7)) | 0, d = ((n >>> 2 | n << 30) ^ (n >>> 13 | n << 19) ^ (n >>> 22 | n << 10)) + (n & r ^ i & (n ^ r)) | 0, l = c, c = s, s = o, o = a + u | 0, a = i, i = r, r = n, n = u + d | 0;
+	}
+	e[0] = n + e[0] | 0, e[1] = r + e[1] | 0, e[2] = i + e[2] | 0, e[3] = a + e[3] | 0, e[4] = o + e[4] | 0, e[5] = s + e[5] | 0, e[6] = c + e[6] | 0, e[7] = l + e[7] | 0;
+}
+function D(e, t, n, r, i, a) {
+	a.set(n);
+	for (let n = 0;; n += 64) {
+		let r = Math.min(64, Math.max(0, t - n)), o = 0;
+		for (; o + 4 <= r; o += 4) {
+			let t = n + o;
+			i[o >>> 2] = e[t] << 24 | e[t + 1] << 16 | e[t + 2] << 8 | e[t + 3];
+		}
+		for (let e = o >>> 2; e < 16; e++) i[e] = 0;
+		let s = 0, c = 24;
+		for (; o < r; o++, c -= 8) s |= e[n + o] << c;
+		t >= n && r < 64 && (i[o >>> 2] = s | 128 << c);
+		let l = t - n < 56;
+		if (l && (i[15] = t * 8), E(a, i), l) break;
+	}
+	let o = new Uint8Array(r);
+	for (let e = 0; e < r; e += 4) w(o, e, a[e >>> 2]);
+	return o;
+}
+function O(e, t, n, r) {
+	let i = !C, a = i ? S : /* @__PURE__ */ new Int32Array(16), o = i ? T : /* @__PURE__ */ new Int32Array(8);
+	i && (C = !0);
+	try {
+		return D(e, t, n, r, a, o);
+	} finally {
+		for (let e = 0; e < 16; e++) a[e] = 0;
+		for (let e = 0; e < 8; e++) o[e] = 0;
+		i && (C = !1);
+	}
+}
+function k(e, t) {
+	let n = e.outputLen;
+	return m(e, 119, (e, r) => O(e, r, t, n));
+}
+var A = class extends v {
+	S;
 	constructor(e, t) {
-		super(64, e, 8, !1), this.A = t[0] | 0, this.B = t[1] | 0, this.C = t[2] | 0, this.D = t[3] | 0, this.E = t[4] | 0, this.F = t[5] | 0, this.G = t[6] | 0, this.H = t[7] | 0;
+		super(64, e, 8, !1);
+		let n = /* @__PURE__ */ new Int32Array(8);
+		n.set(t), this.S = n;
 	}
 	get() {
-		let { A: e, B: t, C: n, D: r, E: i, F: a, G: o, H: s } = this;
-		return [
-			e,
-			t,
-			n,
-			r,
-			i,
-			a,
-			o,
-			s
-		];
-	}
-	set(e, t, n, r, i, a, o, s) {
-		this.A = e | 0, this.B = t | 0, this.C = n | 0, this.D = r | 0, this.E = i | 0, this.F = a | 0, this.G = o | 0, this.H = s | 0;
+		return this.S;
 	}
 	_cloneInto(e) {
-		return (e ||= new this.constructor()).set(...this.get()), this._cloneIntoMeta(e);
+		return (e ||= new this.constructor()).S.set(this.S), this._cloneIntoMeta(e);
 	}
 	process(e, t) {
-		for (let n = 0; n < 16; n++, t += 4) T[n] = e.getUint32(t, !1);
-		for (let e = 16; e < 64; e++) {
-			let t = T[e - 15], n = T[e - 2], r = p(t, 7) ^ p(t, 18) ^ t >>> 3, i = p(n, 17) ^ p(n, 19) ^ n >>> 10;
-			T[e] = i + T[e - 7] + r + T[e - 16] | 0;
-		}
-		let { A: n, B: r, C: i, D: a, E: o, F: s, G: c, H: l } = this;
-		for (let e = 0; e < 64; e++) {
-			let t = p(o, 6) ^ p(o, 11) ^ p(o, 25), u = l + t + b(o, s, c) + w[e] + T[e] | 0, d = (p(n, 2) ^ p(n, 13) ^ p(n, 22)) + x(n, r, i) | 0;
-			l = c, c = s, s = o, o = a + u | 0, a = i, i = r, r = n, n = u + d | 0;
-		}
-		n = n + this.A | 0, r = r + this.B | 0, i = i + this.C | 0, a = a + this.D | 0, o = o + this.E | 0, s = s + this.F | 0, c = c + this.G | 0, l = l + this.H | 0, this.set(n, r, i, a, o, s, c, l);
+		for (let n = 0; n < 16; n++, t += 4) S[n] = e.getInt32(t, !1);
+		E(this.S, S);
 	}
 	roundClean() {
-		d(T);
+		for (let e = 0; e < 16; e++) S[e] = 0;
 	}
 	destroy() {
-		this.destroyed = !0, this.set(0, 0, 0, 0, 0, 0, 0, 0), d(this.buffer);
+		this.destroyed = !0, this.buffer.fill(0);
+		for (let e = 0; e < 8; e++) this.S[e] = 0;
 	}
-}, D = class extends E {
+}, j = class extends A {
 	constructor() {
-		super(32, C);
+		super(32, b);
 	}
-}, O = /* @__PURE__ */ v(() => new D(), /* @__PURE__ */ y(1)), k = (e) => {
+}, M = /* @__PURE__ */ k(/* @__PURE__ */ g(() => new j(), /* @__PURE__ */ _(1)), b), N = (e) => {
 	let t = [];
 	for (let n of e) {
 		let e = n.codePointAt(0);
 		e < 128 ? t.push(e) : e < 2048 ? t.push(192 | e >> 6, 128 | e & 63) : e < 65536 ? t.push(224 | e >> 12, 128 | e >> 6 & 63, 128 | e & 63) : t.push(240 | e >> 18, 128 | e >> 12 & 63, 128 | e >> 6 & 63, 128 | e & 63);
 	}
 	return Uint8Array.from(t);
-}, A = (e) => g(O(k(e)));
-export { A as sha256Hex };
+}, P = (e) => p(M(N(e)));
+export { P as sha256Hex };

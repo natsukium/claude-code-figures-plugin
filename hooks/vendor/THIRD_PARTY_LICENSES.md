@@ -208,7 +208,7 @@ Apache License
    See the License for the specific language governing permissions and
    limitations under the License.
 
-## @noble/hashes - 2.4.0 (MIT)
+## @noble/hashes - 2.5.0 (MIT)
 
 The MIT License (MIT)
 
