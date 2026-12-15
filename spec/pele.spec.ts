@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 
 import { MissingCommand } from '../hooks/pipeline/exec'
 import { pele } from '../hooks/renderers/pele'
+import { render as peleRender } from '../hooks/vendor/pele.js'
 import type { CodeRequest, RenderContext } from '../hooks/renderers/types'
 
 const request: CodeRequest = {
@@ -79,4 +80,43 @@ test("mermaid pele cannot parse is reported by pele's message", async () => {
 
 test('without resvg, pele steps aside as if missing, since it draws SVG only', async () => {
   await expect(pele.render(request, { canRasterizeSvg: false } as RenderContext)).rejects.toThrow(MissingCommand)
+})
+
+const KINDS = [
+  CLUSTER,
+  'sequenceDiagram\n  A->>B: hi',
+  'classDiagram\n  A <|-- B',
+  'stateDiagram-v2\n  [*] --> A',
+  'erDiagram\n  A ||--o{ B : has',
+]
+
+const painted = (svg: string) =>
+  [...svg.toLowerCase().matchAll(/\b(?:fill|stroke|color|stop-color)[=:]"?([^";]*)/g)].map((m) => m[1]!.trim())
+
+test('on a dark theme, every color pele paints is set, and each one its light palette sets is replaced', async () => {
+  for (const source of KINDS) {
+    const palette = new Set(
+      [...peleRender(source).svg.matchAll(/var\(--pele-[a-z-]+,\s*(#[0-9a-f]{3,8})\)/gi)].map((m) =>
+        m[1]!.toLowerCase(),
+      ),
+    )
+    const [light, dark] = [painted(await render({ source, theme: 'default' })), painted(await render({ source }))]
+
+    expect(palette.size, source).toBeGreaterThan(0)
+    expect(dark, source).not.toContain('')
+    expect(dark, source).toHaveLength(light.length)
+    light.forEach((color, i) => {
+      if (palette.has(color)) expect(dark[i], `${source}: ${color} at ${i}`).not.toBe(color)
+    })
+  }
+})
+
+test('with a transparent background, the labels pele paints in its background color stay opaque', async () => {
+  for (const theme of ['dark', 'default']) {
+    const svg = await render({ source: 'flowchart LR\n  A -->|yes| B', theme })
+    expect(svg, theme).toMatch(/<rect [^>]*fill="#[0-9a-f]{6}"/i)
+    expect(svg, theme).not.toMatch(/(?:fill|stroke)="(?:transparent|rgba\([^)]*,0\))"/)
+    expect(svg, theme).not.toMatch(/(?:fill|stroke)=""/)
+    expect(svg, theme).toMatch(/^<svg[^>]*><(?!rect x="-1e5")/)
+  }
 })
