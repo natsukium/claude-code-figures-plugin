@@ -302,3 +302,64 @@ test('however renders of one image interleave and get dropped, each render still
     ),
   )
 })
+
+const svgVia = (command: string) =>
+  fake('a', async (_, ctx) => (await ctx.exec([command]), { kind: 'svg', svg: '<svg/>' }))
+
+test('a diagram whose render was dropped is drawn by the next render, not kept as an error', async () => {
+  const { render, finish } = renders()
+  const pipeline = new Pipeline(registryOf(svgVia('a')))
+  const first = render()
+
+  const dropped = pipeline.code(first.io, request)
+  first.drop()
+  expect(await dropped).toEqual({ error: '$.process.run(a) aborted' })
+
+  finish()
+  expect(await pipeline.code(render().io, request)).toMatchObject({ width: 800, height: 200 })
+})
+
+test('a render that joined the diagram job of a dropped render draws the diagram itself', async () => {
+  const { render, finish } = renders()
+  const pipeline = new Pipeline(registryOf(svgVia('a')))
+  const [first, second] = [render(), render()]
+
+  void pipeline.code(first.io, request)
+  const joined = pipeline.code(second.io, request)
+  first.drop()
+  await settled()
+  finish()
+
+  expect(await joined).toMatchObject({ width: 800, height: 200 })
+})
+
+test('a renderer that turns its aborted run into an error of its own does not keep the diagram as an error', async () => {
+  const { render, finish } = renders()
+  const swallowing = fake('a', async (_, ctx) => {
+    try {
+      await ctx.exec(['a'])
+    } catch (error) {
+      return { error: String(error) }
+    }
+    return { kind: 'svg', svg: '<svg/>' }
+  })
+  const pipeline = new Pipeline(registryOf(swallowing))
+  const first = render()
+
+  const dropped = pipeline.code(first.io, request)
+  first.drop()
+  await dropped
+
+  finish()
+  expect(await pipeline.code(render().io, request)).toMatchObject({ width: 800, height: 200 })
+})
+
+test('a diagram whose renderer failed is not rendered again by a later render', async () => {
+  const { io } = fakeIo()
+  let calls = 0
+  const pipeline = new Pipeline(registryOf(fake('a', async () => (calls++, { error: 'parse error' }))))
+
+  expect(await pipeline.code(io, request)).toEqual({ error: 'parse error' })
+  expect(await pipeline.code(io, request)).toEqual({ error: 'parse error' })
+  expect(calls).toBe(1)
+})
