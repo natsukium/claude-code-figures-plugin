@@ -1,6 +1,6 @@
 import { type Figures, type ToolCall, blocksOf, renderBlocks, renderImages } from '../figures'
 import type { Io } from '../io'
-import type { Viewport } from '../layout'
+import type { Viewport } from '../../lib/layout'
 import type { Outcome } from '../pipeline/index'
 import { type TerminalElements, pictures } from './pictures'
 import { fullSize, thumbnailSize } from './placements'

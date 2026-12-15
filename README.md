@@ -146,6 +146,7 @@ pinned in `pnpm-lock.yaml`, whatever `claude` is on `PATH`.
 pnpm install
 pnpm build              # regenerate hooks/vendor/
 pnpm test               # unit tests (Vitest, spec/*.spec.ts)
+pnpm mutate             # mutation testing of those unit tests (Stryker)
 pnpm typecheck
 pnpm exec claude plugin validate .
 pnpm exec claude plugin test .    # hooks through the engine (tests/engine/*.test.ts)
@@ -159,6 +160,9 @@ font's glyph ranges as JSON, which the plugin reads the first time a formula use
 
 The engine refuses a module that passes `$` across an import, so `hooks/register.tsx` wraps what
 the plugin needs from `$` in an `Io` object (`hooks/io.ts`), and every other module takes that.
+Modules that need neither, such as finding figures in a reply or a tool result, reading and
+rewriting SVG, laying out pictures and reading the options, live in `lib/`. The Vitest specs test
+them directly. The engine tests check that `hooks/` wires them to what Claude Code draws.
 
 ## License
 

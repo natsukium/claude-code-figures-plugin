@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
-import { parseConfig } from './config'
+import { parseConfig } from '../lib/config'
 import type { Figures } from './figures'
 import type { Io } from './io'
 import { Memo, cacheDir, expire } from './pipeline/cache'

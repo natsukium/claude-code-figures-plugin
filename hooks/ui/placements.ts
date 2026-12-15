@@ -1,5 +1,5 @@
-import type { Config } from '../config'
-import { inline, thumbnail } from '../layout'
+import type { Config } from '../../lib/config'
+import { inline, thumbnail } from '../../lib/layout'
 import type { Placement } from './pictures'
 
 export const fullSize = (config: Config): Placement => ({
