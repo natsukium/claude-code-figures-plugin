@@ -117,15 +117,22 @@ export class Pipeline {
   }
 
   // A dropped render must not look the family up again: its runs reject at
-  // once, so it would loop starting lookups that fail.
+  // once, so it would loop starting lookups that fail. A lookup that failed
+  // in a live render, as fc-match does when building fontconfig's cache
+  // takes past its timeout, is forgotten rather than kept: resvg's own
+  // family is Arial, which most Linux systems lack, so keeping the failure
+  // would drop the text of every diagram for the rest of the session. The
+  // cost is that, while fc-match keeps timing out, each diagram not yet
+  // cached waits out the timeout again before it is drawn.
   async #sansSerifFamily(io: Io, exec: Exec): Promise<string | undefined> {
     for (;;) {
       const lookup = (this.#sansSerif ??= { signal: io.signal, family: sansSerifFamily(exec) })
       try {
         return await lookup.family
       } catch (error) {
-        if (!lookup.signal.aborted || io.signal.aborted) throw error
+        if (io.signal.aborted) throw error
         if (this.#sansSerif === lookup) this.#sansSerif = undefined
+        if (!lookup.signal.aborted) return undefined
       }
     }
   }
