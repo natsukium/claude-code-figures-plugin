@@ -381,3 +381,26 @@ test('without resvg, diagrams rendered together are all drawn by the renderer it
     expect.objectContaining({ width: 1600, height: 400 }),
   ])
 })
+
+test('a diagram drawn after the render that looked up the font family was dropped is still drawn', async () => {
+  const { io: base } = fakeIo([], { 'fc-match': 'DejaVu Sans' })
+  const controller = new AbortController()
+  const first: Io = {
+    ...base,
+    signal: controller.signal,
+    run: (argv, init) =>
+      argv[0] === 'fc-match'
+        ? new Promise((_, reject) =>
+            controller.signal.addEventListener('abort', () => reject(new Error('$.process.run(fc-match) aborted'))),
+          )
+        : base.run(argv, init),
+  }
+  const pipeline = new Pipeline(registryOf(fake('a', async () => ({ kind: 'svg', svg: '<svg/>' }))))
+
+  const dropped = pipeline.code(first, request)
+  await settled()
+  controller.abort()
+  await dropped
+
+  expect(await pipeline.code(base, { ...request, source: 'y' })).toMatchObject({ width: 800, height: 200 })
+})

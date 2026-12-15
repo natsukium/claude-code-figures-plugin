@@ -23,7 +23,7 @@ export class Pipeline {
   readonly #code = new Memo<Outcome>()
   readonly #images = new Memo<Outcome>()
   #canRasterizeSvg = true
-  #sansSerif: Promise<string | undefined> | undefined
+  #sansSerif: { signal: AbortSignal; family: Promise<string | undefined> } | undefined
   #dir: Promise<string> | undefined
 
   constructor(registry: Registry) {
@@ -105,14 +105,28 @@ export class Pipeline {
 
     const zoom = Math.max(1, request.scale)
     try {
-      this.#sansSerif ??= sansSerifFamily(exec)
-      const failed = await rasterizeSvg(exec, artifact.svg, pathAt(zoom), zoom, await this.#sansSerif)
+      const family = await this.#sansSerifFamily(io, exec)
+      const failed = await rasterizeSvg(exec, artifact.svg, pathAt(zoom), zoom, family)
       return failed ?? this.#rendered(io, pathAt(zoom), zoom)
     } catch (error) {
       if (!(error instanceof MissingCommand) || !ctx.canRasterizeSvg) throw error
       // The renderer may have a way without resvg (mmdr writes PNG itself).
       this.#canRasterizeSvg = false
       return this.#tryRenderer(io, exec, renderer, request, dir, pathAt)
+    }
+  }
+
+  // A dropped render must not look the family up again: its runs reject at
+  // once, so it would loop starting lookups that fail.
+  async #sansSerifFamily(io: Io, exec: Exec): Promise<string | undefined> {
+    for (;;) {
+      const lookup = (this.#sansSerif ??= { signal: io.signal, family: sansSerifFamily(exec) })
+      try {
+        return await lookup.family
+      } catch (error) {
+        if (!lookup.signal.aborted || io.signal.aborted) throw error
+        if (this.#sansSerif === lookup) this.#sansSerif = undefined
+      }
     }
   }
 
