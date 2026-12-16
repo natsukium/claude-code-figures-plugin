@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { fitCells, inline, pane, thumbnail } from '../lib/layout'
+import { fitCells, inline, pane, stripWindow, thumbnail } from '../lib/layout'
 
 const cell = { cellWidthPx: 8, cellAspect: 2 }
 const limits = { ...cell, maxColumns: 120, maxRows: 30, toolImageMaxRows: 12 }
@@ -71,4 +71,26 @@ test('pane keeps a wide picture within the body', () => {
 
 test('pane fills the body it is given, past max_rows', () => {
   expect(pane({ width: 200, height: 800 }, cell, { columns: 100, rows: 60 })).toMatchObject({ columns: 25, rows: 50 })
+})
+
+describe('stripWindow', () => {
+  test('every item is kept when all fit the room', () => {
+    expect(stripWindow([5, 5, 5], 1, 100, 1)).toEqual({ start: 0, end: 3 })
+  })
+
+  test('the run grows to both sides of the chosen item until the room is used', () => {
+    expect(stripWindow([4, 4, 4, 4, 4, 4, 4], 3, 14, 1)).toEqual({ start: 2, end: 5 })
+  })
+
+  test('at the last item the run reaches back as far as the room allows', () => {
+    expect(stripWindow([4, 4, 4, 4, 4], 4, 14, 1)).toEqual({ start: 2, end: 5 })
+  })
+
+  test('an item too wide to follow stops that side while the other keeps growing', () => {
+    expect(stripWindow([2, 2, 4, 20, 2], 2, 12, 1)).toEqual({ start: 0, end: 3 })
+  })
+
+  test('the chosen item is kept even when it alone is wider than the room', () => {
+    expect(stripWindow([4, 30, 4], 1, 10, 1)).toEqual({ start: 1, end: 2 })
+  })
 })

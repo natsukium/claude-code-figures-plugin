@@ -18,6 +18,10 @@ const selected = atom({ plugin: 'figures', key: 'selected' } as const, null)
 // would redraw every transcript row this plugin draws as well.
 const opened = atom({ plugin: 'figures', key: 'opened' } as const, 0)
 
+// Kept with the conversation, so a resumed or forked session reopens the pane
+// on the picture it was left at; a rewind past it is clamped by the pane.
+const choose = ($: EngineInterface, index: number) => update($, selected, () => index, { lasts: 'transcript' })
+
 function ioOf($: EngineInterface, signal: AbortSignal): Io {
   return {
     run: (argv, init) => $.process.run(argv, init),
@@ -53,11 +57,12 @@ export const register: Register = (on, options) => {
   on('command.run', { command: PANE }, async ($, _e, next) => {
     const selection = await $.ui.selection()
     const index = selection && selectedIn(await gallery(ioOf($, next.signal), figures), selection, figures.groups)
-    if (index !== undefined) await update($, selected, () => index)
+    if (index !== undefined) await choose($, index)
     await update($, opened, (n) => n + 1)
     // The pane is where a picture too small inline is enlarged, so it asks for
-    // all the height the layout can spare rather than max_rows.
-    await $.ui.open({ id: PANE, title: 'Figures', focus: true, closeOnEscape: true, rows: 255 })
+    // all the height the layout can spare rather than max_rows, and in
+    // fullscreen the whole window.
+    await $.ui.open({ id: PANE, title: 'Figures', focus: true, closeOnEscape: true, rows: 255, placement: 'full' })
     return { text: 'Figures pane opened: p/n move, o opens in the system viewer.' }
   })
 
@@ -71,7 +76,7 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
     if (e.surface !== 'terminal') return next(e)
     await read($, opened)
-    const selection = { index: await read($, selected), set: (index: number) => update($, selected, () => index) }
+    const selection = { index: await read($, selected), set: (index: number) => choose($, index) }
     return drawPane(ioOf($, next.signal), figures, $.ui.resolve(e), e.props, viewportOf(e), selection)
   })
 
