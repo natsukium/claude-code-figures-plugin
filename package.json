@@ -10,7 +10,7 @@
     "mutate": "stryker run"
   },
   "devDependencies": {
-    "@anthropic-ai/claude-code": "2.1.357",
+    "@anthropic-ai/claude-code": "2.1.358",
     "@mathjax/mathjax-newcm-font": "4.1.3",
     "@mathjax/src": "4.1.3",
     "@noble/hashes": "2.5.0",
