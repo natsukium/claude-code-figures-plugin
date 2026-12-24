@@ -53,7 +53,7 @@
     "cell_aspect": {
       "type": "number",
       "title": "Cell aspect",
-      "description": "Assumed height-to-width ratio of one terminal cell",
+      "description": "Height-to-width ratio of one terminal cell, used where the terminal does not report its size, as in tmux",
       "default": 2.1,
       "min": 0.5,
       "max": 4
@@ -77,7 +77,7 @@
     "tool_images": {
       "type": "boolean",
       "title": "Tool result images",
-      "description": "Draw images found in tool results, such as Read on an image file or a browser screenshot",
+      "description": "Draw images found in tool results, such as Read on an image file or a browser screenshot; turns off Claude Code's own image thumbnails unless CLAUDE_CODE_IMAGE_THUMBNAILS is set",
       "default": true
     },
     "renderers": {

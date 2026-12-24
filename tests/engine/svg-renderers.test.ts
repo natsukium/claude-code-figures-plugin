@@ -67,3 +67,12 @@ test('a diagram drawn legibly gets no hint', async ($, on) => {
 
   expect(await ui.find({ text: /shown at/ })).toBeUndefined()
 })
+
+test('a picture takes its proportions from the cell size the terminal reports, over cell_aspect', async ($, on) => {
+  // 1600x400 across 120 columns: 120 * 0.25 / 1.5, where cell_aspect's 2.1 gives 14.
+  stubWorld(on, { cellPixels: { width: 20, height: 30 } })
+
+  const ui = await mountReply($, fence('svg', '<svg/>'))
+
+  expect((await ui.find({ type: 'Image' }))?.props).toMatchObject({ columns: 100, rows: 17 })
+})

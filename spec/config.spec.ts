@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 
 import manifest from '../.claude-plugin/plugin.json' with { type: 'json' }
-import { parseConfig } from '../lib/config'
+import { parseConfig, withMeasuredCell } from '../lib/config'
 
 test('the renderers option is split on commas, trimmed, and empty entries dropped', () => {
   expect(parseConfig({ renderers: ' mmdc, ,mmdr ' }).renderers).toEqual(['mmdc', 'mmdr'])
@@ -49,3 +49,15 @@ test('set options are read as their types', () => {
     toolImageMaxRows: 6,
   })
 })
+
+test('a measured cell sets the aspect and nothing else', () => {
+  const config = parseConfig({})
+  expect(withMeasuredCell(config, { width: 20, height: 30 })).toEqual({ ...config, cellAspect: 1.5 })
+})
+
+test.each([undefined, { width: 0, height: 30 }, { width: 20, height: 0 }])(
+  'without a usable measurement (%o), the cell_aspect option stands',
+  (cell) => {
+    expect(withMeasuredCell(parseConfig({ cell_aspect: 2.5 }), cell).cellAspect).toBe(2.5)
+  },
+)

@@ -45,10 +45,20 @@ export type ToolCall = { tool_use_id: string; tool: string; output?: unknown }
 /** A picture a tool returned or sent: raster bytes, or an SVG's source for the svg renderer. */
 export type ToolPicture = { image: FoundImage } | { svg: string }
 
-export async function renderImages(io: Io, figures: Figures, call: ToolCall): Promise<Outcome[]> {
+/**
+ * The pictures of a call. `drawnByEngine` leaves out the raster images in its
+ * result, which are all Claude Code's thumbnails cover: not an SVG's source,
+ * nor a file SendUserFile names.
+ */
+export async function renderImages(
+  io: Io,
+  figures: Figures,
+  call: ToolCall,
+  drawnByEngine = false,
+): Promise<Outcome[]> {
   const read = readSvgIn(call.tool, call.output)
   const files: ToolPicture[] = [
-    ...imagesIn(call.output).map((image) => ({ image })),
+    ...(drawnByEngine ? [] : imagesIn(call.output).map((image) => ({ image }))),
     ...(read === undefined ? [] : [{ svg: read }]),
     ...(await sentFiles(io, figures, call)),
   ]

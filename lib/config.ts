@@ -30,3 +30,13 @@ export function parseConfig(options: Record<string, unknown>): Config {
       .filter((id) => id !== ''),
   }
 }
+
+/**
+ * The options with the cell's real proportions, where the terminal reports
+ * them. Its width is left alone: it is in device pixels, while cellWidthPx is
+ * in the CSS pixels a diagram is laid out in, which sets how large it is drawn.
+ */
+export function withMeasuredCell(config: Config, cell: { width: number; height: number } | undefined): Config {
+  if (cell === undefined || !(cell.width > 0 && cell.height > 0)) return config
+  return { ...config, cellAspect: cell.height / cell.width }
+}

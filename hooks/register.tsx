@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
-import { parseConfig } from '../lib/config'
+import { parseConfig, withMeasuredCell } from '../lib/config'
 import type { Figures } from './figures'
 import type { Io } from './io'
 import { Memo } from '../lib/memo'
@@ -17,6 +17,10 @@ const selected = atom({ plugin: 'figures', key: 'selected' } as const, null)
 // the transcript the gallery comes from, and $.ui.invalidate("ui.render")
 // would redraw every transcript row this plugin draws as well.
 const opened = atom({ plugin: 'figures', key: 'opened' } as const, 0)
+
+// Read while drawing, so a change of font redraws the pictures. A terminal that
+// reports no size, as in tmux, leaves the cell_aspect option in charge.
+const cellPixels = atom({ plugin: 'engine', key: 'cellPixels' } as const, undefined)
 
 // Kept with the conversation, so a resumed or forked session reopens the pane
 // on the picture it was left at; a rewind past it is clamped by the pane.
@@ -39,12 +43,29 @@ function ioOf($: EngineInterface, signal: AbortSignal): Io {
   }
 }
 
+/** The figures with the terminal's own cell proportions in their options. */
+async function measured($: EngineInterface, figures: Figures): Promise<Figures> {
+  return { ...figures, config: withMeasuredCell(figures.config, await read($, cellPixels)) }
+}
+
+/** Whether Claude Code draws a tool's raster images itself, on the person's own request. */
+async function drawnByEngine($: EngineInterface, e: { viewport?: { isFullscreen?: boolean } }): Promise<boolean> {
+  return e.viewport?.isFullscreen === true && (await $.env.get('CLAUDE_CODE_IMAGE_THUMBNAILS')) === '1'
+}
+
 export const register: Register = (on, options) => {
   const config = parseConfig(options)
   const registry = createRegistry(config.renderers)
   const figures: Figures = { config, registry, pipeline: new Pipeline(registry), sent: new Memo(), groups: new Map() }
 
   on('session.start', async ($, e, next) => {
+    // Claude Code's own fullscreen thumbnails would repeat the tool images drawn
+    // here. A hook can neither see them in the engine's row nor take them out of
+    // a collapsed group, so the switch for all of them, pasted images' included,
+    // is the only way. A value the person set is theirs to keep.
+    if (config.toolImages && (await $.env.get('CLAUDE_CODE_IMAGE_THUMBNAILS')) === undefined) {
+      await $.env.set('CLAUDE_CODE_IMAGE_THUMBNAILS', '0')
+    }
     const io = ioOf($, next.signal)
     await expire(io, await cacheDir(io))
     await $.command.register({ name: PANE, description: 'Browse the diagrams and images drawn in this session' })
@@ -77,13 +98,25 @@ export const register: Register = (on, options) => {
     if (e.surface !== 'terminal') return next(e)
     await read($, opened)
     const selection = { index: await read($, selected), set: (index: number) => choose($, index) }
-    return drawPane(ioOf($, next.signal), figures, $.ui.resolve(e), e.props, viewportOf(e), selection)
+    return drawPane(
+      ioOf($, next.signal),
+      await measured($, figures),
+      $.ui.resolve(e),
+      e.props,
+      viewportOf(e),
+      selection,
+    )
   })
 
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     if (e.surface !== 'terminal') return next(e)
     const el = $.ui.resolve(e)
-    return under(el, () => next(e), await replyPictures(ioOf($, next.signal), figures, el, e.props.text, viewportOf(e)))
+    const io = ioOf($, next.signal)
+    return under(
+      el,
+      () => next(e),
+      await replyPictures(io, await measured($, figures), el, e.props.text, viewportOf(e)),
+    )
   })
 
   // SendUserFile's ToolUse row draws nothing of its own, so a picture hung
@@ -91,14 +124,25 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
     if (e.surface !== 'terminal' || e.props.tool !== 'SendUserFile' || e.props.isErrored) return next(e)
     const el = $.ui.resolve(e)
-    return under(el, () => next(e), await toolUsePictures(ioOf($, next.signal), figures, el, e.props, viewportOf(e)))
+    const io = ioOf($, next.signal)
+    return under(
+      el,
+      () => next(e),
+      await toolUsePictures(io, await measured($, figures), el, e.props, viewportOf(e), false),
+    )
   })
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     if (e.surface !== 'terminal' || e.props.isRunning || e.props.output === undefined) return next(e)
     if (e.props.tool === 'SendUserFile') return next(e)
     const el = $.ui.resolve(e)
-    return under(el, () => next(e), await toolUsePictures(ioOf($, next.signal), figures, el, e.props, viewportOf(e)))
+    const io = ioOf($, next.signal)
+    const drawn = await drawnByEngine($, e)
+    return under(
+      el,
+      () => next(e),
+      await toolUsePictures(io, await measured($, figures), el, e.props, viewportOf(e), drawn),
+    )
   })
 
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
@@ -110,10 +154,12 @@ export const register: Register = (on, options) => {
       )
     }
     const el = $.ui.resolve(e)
+    const io = ioOf($, next.signal)
+    const drawn = await drawnByEngine($, e)
     return under(
       el,
       () => next(e),
-      await toolGroupPictures(ioOf($, next.signal), figures, el, e.props.calls, viewportOf(e)),
+      await toolGroupPictures(io, await measured($, figures), el, e.props.calls, viewportOf(e), drawn),
     )
   })
 }

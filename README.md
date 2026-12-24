@@ -7,7 +7,7 @@ terminal transcript, using the kitty graphics protocol.
 
 ## Quick start
 
-You need Claude Code 2.1.337 or later with mods (function-hook plugins) enabled, running in kitty
+You need Claude Code 2.1.345 or later with mods (function-hook plugins) enabled, running in kitty
 0.28 or later or in Ghostty. Another terminal that supports the kitty graphics protocol, or tmux,
 needs a little setup; see [Terminal support](#terminal-support).
 
@@ -44,6 +44,16 @@ See [Renderers](#renderers) for the details.
 
 Images in a collapsed group of tool calls are drawn as thumbnails. Pressing ctrl+o expands the
 group and draws them at the size a diagram gets.
+
+Claude Code draws thumbnails of its own in fullscreen mode in kitty and Ghostty. So that no tool
+image shows twice, the plugin turns them off by setting `CLAUDE_CODE_IMAGE_THUMBNAILS=0` for the
+session, which also hides the thumbnails of images you paste into a prompt. To keep them, start
+Claude Code with one of these:
+
+- `CLAUDE_CODE_IMAGE_THUMBNAILS=1`: in fullscreen mode, Claude Code draws the images in tool results
+  and the plugin adds only what it leaves out, SVG files and images sent with `SendUserFile`.
+- The `tool_images` option set to `false`: the plugin draws no tool images and leaves the setting
+  alone.
 
 The plugin also ships a `diagrams` skill, which tells Claude which languages are drawn and how to
 write them so they render.
@@ -128,7 +138,7 @@ Set these with `/config` or `claude plugin configure figures`.
 | `max_rows`            | `30`          | Tallest a picture may be, in cells, before it is grown for legibility                                                                                                                                      |
 | `tool_image_max_rows` | `12`          | Tallest a tool-result thumbnail may be, in cells                                                                                                                                                           |
 | `cell_width_px`       | `8`           | Assumed width of one terminal cell, in the pixels a diagram is laid out in                                                                                                                                 |
-| `cell_aspect`         | `2.1`         | Assumed height-to-width ratio of one terminal cell                                                                                                                                                         |
+| `cell_aspect`         | `2.1`         | Height-to-width ratio of one terminal cell, used where the terminal does not report its size                                                                                                               |
 
 `renderers` chooses and orders the programs that draw each language. The ids are `mmdr`, `mmdc`,
 and `pele` (mermaid), `dot`, `d2`, `svg`, and `mathjax`. If the list names any renderer of a
@@ -138,8 +148,8 @@ that names no renderer is reported when a session starts.
 
 ## Limitations
 
-- Mods are not told the terminal's cell size in pixels, so a picture's size in cells is estimated
-  from `cell_width_px` and `cell_aspect`. Adjust them if pictures look stretched.
+- A picture's proportions follow the cell size the terminal reports. Where it reports none, as in
+  tmux, they are estimated from `cell_aspect`; adjust it if pictures look stretched.
 - Mods cannot read the terminal's background color, so `theme=auto` follows Claude Code's own
   theme (`/config`): its `light` variants get light pictures, and the others dark ones. When
   Claude Code's theme is itself `auto`, its resolved value is not exposed; the plugin then reads
