@@ -77,7 +77,7 @@
     "tool_images": {
       "type": "boolean",
       "title": "Tool result images",
-      "description": "Draw images found in tool results, such as Read on an image file or a browser screenshot; turns off Claude Code's own image thumbnails unless CLAUDE_CODE_IMAGE_THUMBNAILS is set",
+      "description": "Draw images found in tool results, such as Read on an image file or a browser screenshot, where Claude Code draws no thumbnail of its own",
       "default": true
     },
     "renderers": {

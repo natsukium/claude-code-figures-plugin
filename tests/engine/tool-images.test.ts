@@ -302,56 +302,39 @@ test("a collapsed group's thumbnail too small to read points at ctrl+o", async (
   expect(await ui.find({ text: /shown at 51% · ctrl\+o or \/figures to enlarge/ })).toBeDefined()
 })
 
-const startSession = ($: Engine) => $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+type Found = { find(query: { type: 'Image' }): Promise<unknown> }
+const drawsPicture = async (ui: Found) => (await ui.find({ type: 'Image' })) !== undefined
 
-test("a session starts with Claude Code's own thumbnails off, so a tool image is drawn once", async ($, on) => {
-  const { env } = stubWorld(on)
+test('in fullscreen, tool images are left to the thumbnails Claude Code draws', async ($, on) => {
+  stubWorld(on)
 
-  await startSession($)
-
-  expect(env.CLAUDE_CODE_IMAGE_THUMBNAILS).toBe('0')
-  expect(await (await mountGroup($, false, true)).find({ type: 'Image' })).toBeDefined()
+  expect(await drawsPicture(await mountToolUse($, readImage('image/png'), 'Read', true))).toBe(false)
+  expect(await drawsPicture(await mountGroup($, false, true))).toBe(false)
 })
 
-test('a CLAUDE_CODE_IMAGE_THUMBNAILS the person set is left as it is', async ($, on) => {
-  const { env } = stubWorld(on, { thumbnails: '1' })
-
-  await startSession($)
-
-  expect(env.CLAUDE_CODE_IMAGE_THUMBNAILS).toBe('1')
-})
-
-test(
-  "tool_images=false leaves Claude Code's own thumbnails alone",
-  { options: { tool_images: false } },
-  async ($, on) => {
-    const { env } = stubWorld(on)
-
-    await startSession($)
-
-    expect(env.CLAUDE_CODE_IMAGE_THUMBNAILS).toBeUndefined()
-  },
-)
-
-test('with CLAUDE_CODE_IMAGE_THUMBNAILS=1, fullscreen tool images are left to Claude Code', async ($, on) => {
-  stubWorld(on, { thumbnails: '1' })
-
-  expect(await (await mountToolUse($, readImage('image/png'), 'Read', true)).find({ type: 'Image' })).toBeUndefined()
-  expect(await (await mountGroup($, false, true)).find({ type: 'Image' })).toBeUndefined()
-})
-
-test('with CLAUDE_CODE_IMAGE_THUMBNAILS=1, tool images are still drawn outside fullscreen, where Claude Code draws none', async ($, on) => {
-  stubWorld(on, { thumbnails: '1' })
-
-  expect(await (await mountToolUse($, readImage('image/png'))).find({ type: 'Image' })).toBeDefined()
-})
-
-test('with CLAUDE_CODE_IMAGE_THUMBNAILS=1, an SVG in fullscreen is still drawn, since Claude Code draws none', async ($, on) => {
-  stubWorld(on, { thumbnails: '1' })
+test('in fullscreen, an SVG is still drawn, since Claude Code draws none', async ($, on) => {
+  stubWorld(on)
   const content = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"/>'
   const file = { filePath: '/repo/diagram.svg', content, startLine: 1, numLines: 1, totalLines: 1 }
 
-  const ui = await mountToolUse($, { type: 'text', file }, 'Read', true)
+  expect(await drawsPicture(await mountToolUse($, { type: 'text', file }, 'Read', true))).toBe(true)
+})
 
-  expect(await ui.find({ type: 'Image' })).toBeDefined()
+test('in fullscreen, tool images are drawn when CLAUDE_CODE_IMAGE_THUMBNAILS=0 turns its thumbnails off', async ($, on) => {
+  stubWorld(on, { env: { CLAUDE_CODE_IMAGE_THUMBNAILS: '0' } })
+
+  expect(await drawsPicture(await mountToolUse($, readImage('image/png'), 'Read', true))).toBe(true)
+  expect(await drawsPicture(await mountGroup($, false, true))).toBe(true)
+})
+
+test('in fullscreen on a cloud provider, where Claude Code draws no thumbnails, tool images are drawn', async ($, on) => {
+  stubWorld(on, { env: { CLAUDE_CODE_USE_BEDROCK: '1' } })
+
+  expect(await drawsPicture(await mountGroup($, false, true))).toBe(true)
+})
+
+test('CLAUDE_CODE_IMAGE_THUMBNAILS=1 leaves tool images to Claude Code on a cloud provider too', async ($, on) => {
+  stubWorld(on, { env: { CLAUDE_CODE_USE_BEDROCK: '1', CLAUDE_CODE_IMAGE_THUMBNAILS: '1' } })
+
+  expect(await drawsPicture(await mountGroup($, false, true))).toBe(false)
 })

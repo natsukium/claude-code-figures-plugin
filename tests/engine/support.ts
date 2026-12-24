@@ -41,8 +41,7 @@ type Respond = (argv: readonly string[], stdin?: string) => { value: Run } | { d
 export type Stubs = {
   claudeTheme?: string
   colorfgbg?: string
-  /** CLAUDE_CODE_IMAGE_THUMBNAILS as the session starts. */
-  thumbnails?: string
+  env?: Record<string, string>
   cellPixels?: { width: number; height: number }
   png?: string
   exists?: (path: string) => boolean
@@ -62,18 +61,8 @@ export function stubWorld(on: On, stubs: Stubs = {}) {
   const png = stubs.png ?? PNG_1600x400
   on('ui.render', async () => h('Text', null, 'engine row') as RenderElement)
   on('config.list', async () => ({ value: [themeRow(stubs.claudeTheme ?? 'dark')] }))
-  const env: Record<string, string | undefined> = {
-    COLORFGBG: stubs.colorfgbg,
-    CLAUDE_CODE_IMAGE_THUMBNAILS: stubs.thumbnails,
-    TMPDIR: '/tmp/x',
-  }
+  const env: Record<string, string | undefined> = { COLORFGBG: stubs.colorfgbg, TMPDIR: '/tmp/x', ...stubs.env }
   on('env.get', async (_, e) => ({ value: env[e.name] }))
-  on('env.set', async (_, e) => {
-    env[e.name] = e.value
-    return { value: {} }
-  })
-  on('command.register', async (_, e) => ({ value: { command: e.name } }))
-  on('session.start', async (_, e) => ({ cwd: e.cwd }))
   on('state.get', { plugin: 'engine', key: 'cellPixels' }, async () => ({
     value: { value: stubs.cellPixels, version: 1 },
   }))
@@ -90,7 +79,7 @@ export function stubWorld(on: On, stubs: Stubs = {}) {
     if (e.argv[0] === 'fc-match') return result(0, 'DejaVu Sans')
     return stubs.respond?.(e.argv, e.init?.stdin) ?? result(0, '<svg/>')
   })
-  return { runs, stdins, writes, env }
+  return { runs, stdins, writes }
 }
 
 export const mountReply = ($: Engine, text = reply) =>

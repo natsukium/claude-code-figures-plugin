@@ -48,9 +48,28 @@ async function measured($: EngineInterface, figures: Figures): Promise<Figures> 
   return { ...figures, config: withMeasuredCell(figures.config, await read($, cellPixels)) }
 }
 
-/** Whether Claude Code draws a tool's raster images itself, on the person's own request. */
+const isOn = (value: string | undefined) => value !== undefined && !['', '0', 'false'].includes(value.toLowerCase())
+
+/**
+ * Whether Claude Code draws the images in tool results itself, which the plugin
+ * then leaves to it. The engine does not say, so this follows what 2.1.346 to
+ * 2.1.358 do: in fullscreen it draws them, unless the variable for it says
+ * otherwise or, with that unset, the session is on a cloud provider or sends no
+ * telemetry.
+ */
 async function drawnByEngine($: EngineInterface, e: { viewport?: { isFullscreen?: boolean } }): Promise<boolean> {
-  return e.viewport?.isFullscreen === true && (await $.env.get('CLAUDE_CODE_IMAGE_THUMBNAILS')) === '1'
+  if (e.viewport?.isFullscreen !== true) return false
+  const thumbnails = await $.env.get('CLAUDE_CODE_IMAGE_THUMBNAILS')
+  if (thumbnails !== undefined) return isOn(thumbnails)
+  const without = await Promise.all([
+    $.env.get('CLAUDE_CODE_USE_BEDROCK'),
+    $.env.get('CLAUDE_CODE_USE_VERTEX'),
+    $.env.get('CLAUDE_CODE_USE_FOUNDRY'),
+    $.env.get('CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'),
+    $.env.get('DISABLE_TELEMETRY'),
+    $.env.get('DO_NOT_TRACK'),
+  ])
+  return !without.some(isOn)
 }
 
 export const register: Register = (on, options) => {
@@ -59,13 +78,6 @@ export const register: Register = (on, options) => {
   const figures: Figures = { config, registry, pipeline: new Pipeline(registry), sent: new Memo(), groups: new Map() }
 
   on('session.start', async ($, e, next) => {
-    // Claude Code's own fullscreen thumbnails would repeat the tool images drawn
-    // here. A hook can neither see them in the engine's row nor take them out of
-    // a collapsed group, so the switch for all of them, pasted images' included,
-    // is the only way. A value the person set is theirs to keep.
-    if (config.toolImages && (await $.env.get('CLAUDE_CODE_IMAGE_THUMBNAILS')) === undefined) {
-      await $.env.set('CLAUDE_CODE_IMAGE_THUMBNAILS', '0')
-    }
     const io = ioOf($, next.signal)
     await expire(io, await cacheDir(io))
     await $.command.register({ name: PANE, description: 'Browse the diagrams and images drawn in this session' })

@@ -7,7 +7,7 @@ terminal transcript, using the kitty graphics protocol.
 
 ## Quick start
 
-You need Claude Code 2.1.345 or later with mods (function-hook plugins) enabled, running in kitty
+You need Claude Code 2.1.346 or later with mods (function-hook plugins) enabled, running in kitty
 0.28 or later or in Ghostty. Another terminal that supports the kitty graphics protocol, or tmux,
 needs a little setup; see [Terminal support](#terminal-support).
 
@@ -45,15 +45,14 @@ See [Renderers](#renderers) for the details.
 Images in a collapsed group of tool calls are drawn as thumbnails. Pressing ctrl+o expands the
 group and draws them at the size a diagram gets.
 
-Claude Code draws thumbnails of its own in fullscreen mode in kitty and Ghostty. So that no tool
-image shows twice, the plugin turns them off by setting `CLAUDE_CODE_IMAGE_THUMBNAILS=0` for the
-session, which also hides the thumbnails of images you paste into a prompt. To keep them, start
-Claude Code with one of these:
+In fullscreen mode Claude Code draws thumbnails of these images itself, and the plugin leaves them to
+it, so that none shows twice. It adds only what Claude Code leaves out, SVG files and images sent
+with `SendUserFile`, and `/figures` still lists every picture. Outside fullscreen mode, and where
+Claude Code draws no thumbnails by default (on Amazon Bedrock, Google Vertex AI and Microsoft
+Foundry, or with telemetry turned off), the plugin draws them all.
 
-- `CLAUDE_CODE_IMAGE_THUMBNAILS=1`: in fullscreen mode, Claude Code draws the images in tool results
-  and the plugin adds only what it leaves out, SVG files and images sent with `SendUserFile`.
-- The `tool_images` option set to `false`: the plugin draws no tool images and leaves the setting
-  alone.
+To have the plugin draw them in fullscreen mode too, start Claude Code with
+`CLAUDE_CODE_IMAGE_THUMBNAILS=0`. This also hides the thumbnails of images you paste into a prompt.
 
 The plugin also ships a `diagrams` skill, which tells Claude which languages are drawn and how to
 write them so they render.
@@ -133,7 +132,7 @@ Set these with `/config` or `claude plugin configure figures`.
 | `background`          | `transparent` | Diagram background; `transparent` lets the terminal's background show through                                                                                                                              |
 | `scale`               | `2`           | Pixel density of the picture, 1 to 4; above 1 needs resvg                                                                                                                                                  |
 | `renderers`           | (empty)       | Renderer ids in preference order, comma-separated; see below                                                                                                                                               |
-| `tool_images`         | `true`        | Draw images found in tool results                                                                                                                                                                          |
+| `tool_images`         | `true`        | Draw images found in tool results, where Claude Code draws no thumbnail of its own                                                                                                                         |
 | `max_columns`         | `120`         | Widest a picture may be, in cells; it is also kept inside the terminal                                                                                                                                     |
 | `max_rows`            | `30`          | Tallest a picture may be, in cells, before it is grown for legibility                                                                                                                                      |
 | `tool_image_max_rows` | `12`          | Tallest a tool-result thumbnail may be, in cells                                                                                                                                                           |
