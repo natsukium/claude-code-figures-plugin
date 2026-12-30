@@ -42,6 +42,11 @@ See [Renderers](#renderers) for the details.
 
 ![Read on a chart PNG, drawn as a thumbnail under the collapsed tool row, with Claude's answer below it](docs/tool-image.png)
 
+In fullscreen mode, Claude Code 2.1.346 and later may draw its own thumbnail of a PNG, JPEG, GIF, or
+WebP image in a tool's result. The plugin then leaves that image to Claude Code, and still draws SVGs
+and files sent with `SendUserFile`, and lists every picture in [`/figures`](#small-pictures-and-the-figures-pane).
+To have the plugin draw them all, start Claude Code with `CLAUDE_CODE_IMAGE_THUMBNAILS=0`.
+
 Images in a collapsed group of tool calls are drawn as thumbnails. Pressing ctrl+o expands the
 group and draws them at the size a diagram gets.
 
@@ -156,6 +161,11 @@ that names no renderer is reported when a session starts.
   another color those masks show as boxes; set `background` to the terminal's color to hide them.
 - Text in a script the math font lacks, such as `\text{日本語}`, is drawn by resvg with a system
   font.
+- Claude Code does not tell a mod whether it draws its own thumbnails, so the plugin works it out from
+  the version and the environment. It cannot tell the first session after an install or upgrade, or a
+  Claude apps gateway session, where Claude Code may draw none and the image is then missing. If an
+  image in a tool's result is missing or drawn twice in fullscreen mode, set
+  `CLAUDE_CODE_IMAGE_THUMBNAILS` to `0` or `1`, which both follow.
 - An SVG that `Read` returned only part of is not drawn. An image sent with `SendUserFile` is read
   from disk when its row is first drawn, so overwriting the file later does not change the picture.
 - Outside fullscreen mode the `/figures` pane shares the screen with the prompt, so in a short

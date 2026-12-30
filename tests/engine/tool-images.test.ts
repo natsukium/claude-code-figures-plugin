@@ -2,7 +2,7 @@ import { expect, test, type Engine } from 'claude-code/testing'
 
 import { PNG_1600x400, PNG_400x1600, missing, readImage, stubWorld } from './support'
 
-const mountToolUse = ($: Engine, output: unknown, tool = 'Read') =>
+const mountToolUse = ($: Engine, output: unknown, tool = 'Read', isFullscreen = false) =>
   $.ui.mount({
     plugin: 'figures',
     surface: 'terminal',
@@ -17,10 +17,10 @@ const mountToolUse = ($: Engine, output: unknown, tool = 'Read') =>
       isInterrupted: false,
       output,
     },
-    viewport: { columns: 200, rows: 50 },
+    viewport: { columns: 200, rows: 50, isFullscreen },
   })
 
-const mountGroup = ($: Engine, isExpanded: boolean) =>
+const mountGroup = ($: Engine, isExpanded: boolean, isFullscreen = false) =>
   $.ui.mount({
     plugin: 'figures',
     surface: 'terminal',
@@ -49,7 +49,7 @@ const mountGroup = ($: Engine, isExpanded: boolean) =>
       isActive: false,
       isExpanded,
     },
-    viewport: { columns: 200, rows: 50 },
+    viewport: { columns: 200, rows: 50, isFullscreen },
   })
 
 test('a PNG that Read returned is decoded to the cache, named by its content, and drawn full size under the tool row', async ($, on) => {
@@ -300,4 +300,64 @@ test("a collapsed group's thumbnail too small to read points at ctrl+o", async (
 
   // 1600x400 in 12 rows is 101 columns, 51% of its width.
   expect(await ui.find({ text: /shown at 51% · ctrl\+o or \/figures to enlarge/ })).toBeDefined()
+})
+
+test('in fullscreen, an image Claude Code draws a thumbnail of is left to it, in a tool row and a collapsed group', async ($, on) => {
+  const { runs } = stubWorld(on)
+
+  const row = await mountToolUse($, readImage('image/png'), 'Read', true)
+  const group = await mountGroup($, false, true)
+
+  expect(await row.find({ type: 'Image' })).toBeUndefined()
+  expect(await group.find({ type: 'Image' })).toBeUndefined()
+  expect(runs).toHaveLength(0)
+})
+
+test('in fullscreen, an SVG that Read returned is still drawn, as Claude Code draws no thumbnail of it', async ($, on) => {
+  stubWorld(on)
+  const content = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"/>'
+
+  const ui = await mountToolUse(
+    $,
+    { type: 'text', file: { filePath: '/repo/a.svg', content, startLine: 1, numLines: 1, totalLines: 1 } },
+    'Read',
+    true,
+  )
+
+  expect(await ui.find({ type: 'Image' })).toBeDefined()
+})
+
+test('in fullscreen with CLAUDE_CODE_IMAGE_THUMBNAILS=0, the image is drawn by the plugin', async ($, on) => {
+  stubWorld(on, { env: { CLAUDE_CODE_IMAGE_THUMBNAILS: '0' } })
+
+  const ui = await mountToolUse($, readImage('image/png'), 'Read', true)
+
+  expect(await ui.find({ type: 'Image' })).toBeDefined()
+})
+
+test('in fullscreen on a Claude Code without thumbnails of its own, the image is drawn by the plugin', async ($, on) => {
+  stubWorld(on, { version: '2.1.345' })
+
+  const ui = await mountToolUse($, readImage('image/png'), 'Read', true)
+
+  expect(await ui.find({ type: 'Image' })).toBeDefined()
+})
+
+test('in fullscreen, an image sent with SendUserFile is still drawn', async ($, on) => {
+  stubWorld(on)
+
+  const ui = await $.ui.mount({
+    plugin: 'figures',
+    surface: 'terminal',
+    component: 'ToolResult',
+    props: {
+      tool_use_id: 'toolu_1',
+      tool: 'SendUserFile',
+      output: sentFile('/repo/sent.png'),
+      isErrored: false,
+    },
+    viewport: { columns: 200, rows: 50, isFullscreen: true },
+  })
+
+  expect(await ui.find({ type: 'Image' })).toBeDefined()
 })

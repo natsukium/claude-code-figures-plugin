@@ -193,6 +193,7 @@ class Session {
         if (signal.aborted) throw new Error('$.env.get aborted')
         return '/tmp'
       },
+      hasBuiltinThumbnails: async () => false,
       colorfgbg: async () => undefined,
       claudeTheme: async () => 'dark',
       messages: async () => [],

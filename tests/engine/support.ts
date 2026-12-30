@@ -41,6 +41,8 @@ type Respond = (argv: readonly string[], stdin?: string) => { value: Run } | { d
 export type Stubs = {
   claudeTheme?: string
   colorfgbg?: string
+  env?: Record<string, string>
+  version?: string
   png?: string
   exists?: (path: string) => boolean
   respond?: Respond
@@ -59,7 +61,8 @@ export function stubWorld(on: On, stubs: Stubs = {}) {
   const png = stubs.png ?? PNG_1600x400
   on('ui.render', async () => h('Text', null, 'engine row') as RenderElement)
   on('config.list', async () => ({ value: [themeRow(stubs.claudeTheme ?? 'dark')] }))
-  on('env.get', async (_, e) => ({ value: e.name === 'COLORFGBG' ? stubs.colorfgbg : '/tmp/x' }))
+  on('env.get', async (_, e) => ({ value: { COLORFGBG: stubs.colorfgbg, TMPDIR: '/tmp/x', ...stubs.env }[e.name] }))
+  on('session.version', async () => ({ value: { version: stubs.version ?? '2.1.358', builtAt: '' } }))
   on('fs.write', async (_, e) => {
     writes.push({ path: e.path, text: e.text })
     return { value: undefined }

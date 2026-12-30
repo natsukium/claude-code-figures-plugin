@@ -45,10 +45,22 @@ export type ToolCall = { tool_use_id: string; tool: string; output?: unknown }
 /** A picture a tool returned or sent: raster bytes, or an SVG's source for the svg renderer. */
 export type ToolPicture = { image: FoundImage } | { svg: string }
 
-export async function renderImages(io: Io, figures: Figures, call: ToolCall): Promise<Outcome[]> {
+/**
+ * The pictures of a call. A row in fullscreen leaves out the raster images a
+ * tool returned when Claude Code draws them there itself; it draws no SVG, and
+ * takes no file sent with SendUserFile, whose result holds only its path.
+ */
+export async function renderImages(
+  io: Io,
+  figures: Figures,
+  call: ToolCall,
+  isFullscreenRow = false,
+): Promise<Outcome[]> {
+  const images = imagesIn(call.output)
+  const isDrawnByEngine = images.length > 0 && isFullscreenRow && (await io.hasBuiltinThumbnails())
   const read = readSvgIn(call.tool, call.output)
   const files: ToolPicture[] = [
-    ...imagesIn(call.output).map((image) => ({ image })),
+    ...(isDrawnByEngine ? [] : images.map((image) => ({ image }))),
     ...(read === undefined ? [] : [{ svg: read }]),
     ...(await sentFiles(io, figures, call)),
   ]
