@@ -14,6 +14,8 @@ export type Io = {
   readBase64(path: string): Promise<string>
   write(path: string, text: string): Promise<void>
   tmpdir(): Promise<string | undefined>
+  /** Whether Claude Code draws its own thumbnails of tool images in fullscreen. */
+  hasBuiltinThumbnails(): Promise<boolean>
   /** The terminal's `fg;bg` colors, where it exports them. */
   colorfgbg(): Promise<string | undefined>
   /** Claude Code's own `theme` setting. */

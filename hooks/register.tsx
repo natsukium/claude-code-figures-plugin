@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
+import { type ThumbnailEnv, hasBuiltinThumbnails } from '../lib/builtin-thumbnails'
 import { parseConfig } from '../lib/config'
 import type { Figures } from './figures'
 import type { Io } from './io'
@@ -22,6 +23,25 @@ const opened = atom({ plugin: 'figures', key: 'opened' } as const, 0)
 // on the picture it was left at; a rewind past it is clamped by the pane.
 const choose = ($: EngineInterface, index: number) => update($, selected, () => index, { lasts: 'transcript' })
 
+// The engine refuses a computed name in $.env.get, so each is spelled out.
+async function thumbnailEnv($: EngineInterface): Promise<Required<ThumbnailEnv>> {
+  return {
+    CLAUDE_CODE_IMAGE_THUMBNAILS: (await $.env.get('CLAUDE_CODE_IMAGE_THUMBNAILS')) ?? '',
+    DISABLE_TELEMETRY: (await $.env.get('DISABLE_TELEMETRY')) ?? '',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: (await $.env.get('CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC')) ?? '',
+    DO_NOT_TRACK: (await $.env.get('DO_NOT_TRACK')) ?? '',
+    CLAUDE_CODE_DISABLE_FEATURE_FLAGS: (await $.env.get('CLAUDE_CODE_DISABLE_FEATURE_FLAGS')) ?? '',
+    DISABLE_GROWTHBOOK: (await $.env.get('DISABLE_GROWTHBOOK')) ?? '',
+    CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST: (await $.env.get('CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST')) ?? '',
+    CLAUDE_CODE_USE_BEDROCK: (await $.env.get('CLAUDE_CODE_USE_BEDROCK')) ?? '',
+    CLAUDE_CODE_USE_MANTLE: (await $.env.get('CLAUDE_CODE_USE_MANTLE')) ?? '',
+    CLAUDE_CODE_USE_VERTEX: (await $.env.get('CLAUDE_CODE_USE_VERTEX')) ?? '',
+    CLAUDE_CODE_USE_FOUNDRY: (await $.env.get('CLAUDE_CODE_USE_FOUNDRY')) ?? '',
+    CLAUDE_CODE_USE_ANTHROPIC_AWS: (await $.env.get('CLAUDE_CODE_USE_ANTHROPIC_AWS')) ?? '',
+    CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD: (await $.env.get('CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD')) ?? '',
+  }
+}
+
 function ioOf($: EngineInterface, signal: AbortSignal): Io {
   return {
     run: (argv, init) => $.process.run(argv, init),
@@ -30,6 +50,7 @@ function ioOf($: EngineInterface, signal: AbortSignal): Io {
     readBase64: async (path) => (await $.fs.read(path, { as: 'bytes' })).base64,
     write: (path, text) => $.fs.write(path, text),
     tmpdir: () => $.env.get('TMPDIR'),
+    hasBuiltinThumbnails: async () => hasBuiltinThumbnails((await $.session.version()).version, await thumbnailEnv($)),
     colorfgbg: () => $.env.get('COLORFGBG'),
     claudeTheme: async () => (await $.config.list()).find((row) => row.key === 'theme')?.value,
     messages: () => $.session.messages(),

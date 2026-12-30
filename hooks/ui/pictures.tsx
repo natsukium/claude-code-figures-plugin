@@ -52,7 +52,12 @@ export function pictures(
   })
 }
 
-export const viewportOf = (e: { viewport?: { columns: number; rows: number } }): Viewport => ({
+export type RowViewport = Viewport & { isFullscreen: boolean }
+
+export const viewportOf = (e: {
+  viewport?: { columns: number; rows: number; isFullscreen?: boolean }
+}): RowViewport => ({
   columns: e.viewport?.columns ?? 80,
   rows: e.viewport?.rows ?? 40,
+  isFullscreen: e.viewport?.isFullscreen === true,
 })

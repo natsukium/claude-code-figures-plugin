@@ -27,7 +27,7 @@ const mountPane = ($: Engine, placement: 'dock' | 'inline' | 'full' = 'inline', 
       scroll: { offset: 0, bodyRows },
       view: {},
     },
-    viewport: { columns: 104, rows: viewportRows },
+    viewport: { columns: 104, rows: viewportRows, isFullscreen: placement === 'full' },
   })
 
 const stubTranscript = (on: On, messages: SessionMessage[]) => on('session.messages', async () => ({ value: messages }))
@@ -373,6 +373,15 @@ test('/figures run again lists the pictures drawn since the pane was last drawn'
 
   messages.push(transcript[2]!)
   await runFigures($)
+
+  expect(await ui.find({ text: /2\/2 Read$/ })).toBeDefined()
+})
+
+test('in fullscreen, the figures pane lists the tool images whose rows are left to Claude Code', async ($, on) => {
+  stubWorld(on)
+  stubTranscript(on, transcript)
+
+  const ui = await mountPane($, 'full', 40)
 
   expect(await ui.find({ text: /2\/2 Read$/ })).toBeDefined()
 })
