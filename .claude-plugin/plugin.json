@@ -53,7 +53,7 @@
     "cell_aspect": {
       "type": "number",
       "title": "Cell aspect",
-      "description": "Assumed height-to-width ratio of one terminal cell",
+      "description": "Height-to-width ratio of one terminal cell, used where the terminal does not report its cell size, as in tmux",
       "default": 2.1,
       "min": 0.5,
       "max": 4

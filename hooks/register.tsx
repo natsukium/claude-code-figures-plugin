@@ -51,6 +51,7 @@ function ioOf($: EngineInterface, signal: AbortSignal): Io {
     write: (path, text) => $.fs.write(path, text),
     tmpdir: () => $.env.get('TMPDIR'),
     hasBuiltinThumbnails: async () => hasBuiltinThumbnails((await $.session.version()).version, await thumbnailEnv($)),
+    cellPixels: async () => (await $.state.get({ plugin: 'engine', key: 'cellPixels' })).value,
     colorfgbg: () => $.env.get('COLORFGBG'),
     claudeTheme: async () => (await $.config.list()).find((row) => row.key === 'theme')?.value,
     messages: () => $.session.messages(),

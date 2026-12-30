@@ -385,3 +385,12 @@ test('in fullscreen, the figures pane lists the tool images whose rows are left 
 
   expect(await ui.find({ text: /2\/2 Read$/ })).toBeDefined()
 })
+
+test('the figures pane shapes its picture by the cell size the terminal reports', async ($, on) => {
+  stubWorld(on, { cellPixels: { width: 10, height: 30 } })
+  stubTranscript(on, transcript)
+
+  const ui = await mountPane($)
+
+  expect((await ui.find({ type: 'Image' }))?.props).toMatchObject({ columns: 100, rows: 8 })
+})

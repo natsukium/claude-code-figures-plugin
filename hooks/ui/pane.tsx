@@ -1,6 +1,7 @@
 import type { Elements } from 'claude-code'
 
 import type { GalleryItem } from '../../types'
+import { type Config, withCellPixels } from '../../lib/config'
 import { type Figures, blocksOf, renderBlocks, renderImages } from '../figures'
 import type { Io } from '../io'
 import { LEGIBLE_SCALE, pane, stripWindow, type Viewport } from '../../lib/layout'
@@ -127,9 +128,9 @@ export async function drawPane(
   viewport: Viewport,
   selection: Selection,
 ) {
-  const { config } = figures
   const list = await gallery(io, figures)
   if (list.length === 0) return <Text dimColor>No diagrams or images in this session yet.</Text>
+  const config = withCellPixels(figures.config, await io.cellPixels())
 
   // Opened without a choice, the pane shows the newest picture the
   // transcript could not draw legibly, which is what /figures is for.
@@ -169,7 +170,7 @@ export async function drawPane(
         </Text>
       </Box>
       <Image source={{ file: item.path, format: 'png' }} columns={columns} rows={rows} alt={`[${item.label}]`} />
-      {hasStrip ? strip({ Box, Button, Image, Text }, list, index, props.bodyColumns, figures, selection) : null}
+      {hasStrip ? strip({ Box, Button, Image, Text }, list, index, props.bodyColumns, config, selection) : null}
     </Box>
   )
 }
@@ -179,7 +180,7 @@ function strip(
   list: GalleryItem[],
   index: number,
   room: number,
-  { config }: Figures,
+  config: Config,
   selection: Selection,
 ) {
   const thumbs = list.map((item) => pane(item, config, THUMB))

@@ -16,6 +16,12 @@ export type Io = {
   tmpdir(): Promise<string | undefined>
   /** Whether Claude Code draws its own thumbnails of tool images in fullscreen. */
   hasBuiltinThumbnails(): Promise<boolean>
+  /**
+   * One cell's size in the display's pixels, where the terminal reports it.
+   * A row that reads this while drawn is drawn again when the font changes, so
+   * only one with a picture to place should.
+   */
+  cellPixels(): Promise<{ width: number; height: number } | undefined>
   /** The terminal's `fg;bg` colors, where it exports them. */
   colorfgbg(): Promise<string | undefined>
   /** Claude Code's own `theme` setting. */

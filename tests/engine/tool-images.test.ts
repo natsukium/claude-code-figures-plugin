@@ -361,3 +361,14 @@ test('in fullscreen, an image sent with SendUserFile is still drawn', async ($, 
 
   expect(await ui.find({ type: 'Image' })).toBeDefined()
 })
+
+test('tool images take their shape from the cell size the terminal reports, in a tool row and a collapsed group', async ($, on) => {
+  stubWorld(on, { cellPixels: { width: 10, height: 30 } })
+
+  const row = await mountToolUse($, readImage('image/png'))
+  const group = await mountGroup($, false)
+
+  // 1600x400 in 8px columns; a cell three times as high as wide needs columns / 4 / 3 rows.
+  expect((await row.find({ type: 'Image' }))?.props).toMatchObject({ columns: 120, rows: 10 })
+  expect((await group.find({ type: 'Image' }))?.props).toMatchObject({ columns: 120, rows: 10 })
+})
