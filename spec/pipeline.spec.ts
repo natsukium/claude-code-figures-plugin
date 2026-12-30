@@ -48,6 +48,8 @@ const fakeIo = (missing: string[] = [], stdout: Record<string, string> = {}, wor
     tmpdir: async () => '/tmp',
     hasBuiltinThumbnails: async () => false,
     cellPixels: async () => undefined,
+    terminalReadsFiles: async () => true,
+    fileSize: async () => undefined,
     colorfgbg: async () => undefined,
     claudeTheme: async () => 'dark',
     messages: async () => [],

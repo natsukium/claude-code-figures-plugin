@@ -195,6 +195,8 @@ class Session {
       },
       hasBuiltinThumbnails: async () => false,
       cellPixels: async () => undefined,
+      terminalReadsFiles: async () => true,
+      fileSize: async () => undefined,
       colorfgbg: async () => undefined,
       claudeTheme: async () => 'dark',
       messages: async () => [],

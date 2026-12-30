@@ -8,8 +8,8 @@ terminal transcript, using the kitty graphics protocol.
 ## Quick start
 
 You need Claude Code 2.1.345 or later with mods (function-hook plugins) enabled, running in kitty
-0.28 or later or in Ghostty. Another terminal that supports the kitty graphics protocol, or tmux,
-needs a little setup; see [Terminal support](#terminal-support).
+0.28 or later, Ghostty, or iTerm2 3.5 or later (in fullscreen mode). Another terminal that supports the
+kitty graphics protocol, or tmux, needs a little setup; see [Terminal support](#terminal-support).
 
 ```sh
 claude plugin marketplace add natsukium/claude-code-figures-plugin
@@ -43,9 +43,11 @@ See [Renderers](#renderers) for the details.
 ![Read on a chart PNG, drawn as a thumbnail under the collapsed tool row, with Claude's answer below it](docs/tool-image.png)
 
 In fullscreen mode, Claude Code 2.1.346 and later may draw its own thumbnail of a PNG, JPEG, GIF, or
-WebP image in a tool's result. The plugin then leaves that image to Claude Code, and still draws SVGs
-and files sent with `SendUserFile`, and lists every picture in [`/figures`](#small-pictures-and-the-figures-pane).
-To have the plugin draw them all, start Claude Code with `CLAUDE_CODE_IMAGE_THUMBNAILS=0`.
+WebP image in a tool's result. The plugin then leaves that image to Claude Code, and still draws
+SVGs and files sent with `SendUserFile`, and lists every picture in
+[`/figures`](#small-pictures-and-the-figures-pane). In iTerm2 this takes iTerm2 3.7.9 and Claude
+Code 2.1.354, outside tmux. To have the plugin draw them all, start Claude Code with
+`CLAUDE_CODE_IMAGE_THUMBNAILS=0`.
 
 Images in a collapsed group of tool calls are drawn as thumbnails. Pressing ctrl+o expands the
 group and draws them at the size a diagram gets.
@@ -101,19 +103,32 @@ Each kind of picture needs programs on `PATH`:
 
 ## Terminal support
 
-Claude Code enables pictures only when the terminal's XTVERSION reply names kitty (0.28.0 or later)
-or Ghostty. In any other terminal, even one that supports the kitty graphics protocol, pictures are
-replaced by their `alt` text, such as `[mermaid diagram 1]`. Setting `TERM` or `TERM_PROGRAM` has no
-effect.
+Claude Code draws a mod's pictures in kitty 0.28.0 or later, in Ghostty, and, in fullscreen mode, in
+iTerm2 3.5 or later. It tells them by their XTVERSION reply, so setting `TERM` or `TERM_PROGRAM` has
+no effect. In any other terminal, pictures are replaced by their `alt` text, such as
+`[mermaid diagram 1]`.
 
-To use the plugin in such a terminal, set the override Claude Code reads:
+To use the plugin in another terminal that supports the kitty graphics protocol, set the override
+Claude Code reads:
 
 ```sh
 CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1 claude
 ```
 
-This also skips Claude Code's tmux check. Inside tmux, pictures additionally need
-`set -g allow-passthrough on`.
+Inside tmux 3.3 or later, running in one of the terminals above, pictures need these options:
+
+```sh
+tmux set -g allow-passthrough on
+tmux set -g focus-events on
+```
+
+Then detach from tmux, attach again, and restart Claude Code, as also after attaching from another
+terminal. Pictures are not drawn in a tmux popup, nor in iTerm2's `tmux -CC` mode.
+
+Inside tmux, in iTerm2, and over SSH, the terminal cannot open the picture's file, so the plugin
+sends its contents instead. Claude Code takes at most 2 MiB of them for one reply, tool row, or pane,
+so pictures over that are first shrunk with `magick` or `sips`. Without either, a line in the
+picture's place says it is too large.
 
 To see what Claude Code decided, start it with `--debug` and look for the `Terminal capabilities:`
 line in the debug log.

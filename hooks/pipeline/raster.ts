@@ -1,3 +1,4 @@
+import type { Io } from '../io'
 import { type Exec, MissingCommand, failure } from './exec'
 
 export async function rasterizeSvg(
@@ -29,6 +30,34 @@ const CONVERTERS = (from: string, to: string) => [
   ['magick', from, to],
   ['sips', '-s', 'format', 'png', from, '--out', to],
 ]
+
+const RESIZERS = (from: string, to: string, width: number) => [
+  ['magick', from, '-resize', `${width}x`, to],
+  ['sips', '--resampleWidth', String(width), from, '--out', to],
+]
+
+/** A copy `width` pixels wide, made once. */
+export async function shrinkPng(
+  io: Io,
+  exec: Exec,
+  path: string,
+  width: number,
+): Promise<{ path: string } | { error: string }> {
+  const small = `${path.replace(/\.png$/, '')}-w${width}.png`
+  if (await io.exists(small)) return { path: small }
+  const part = `${small}.${Math.random().toString(36).slice(2)}.png`
+  for (const argv of RESIZERS(path, part, width)) {
+    try {
+      const resized = await exec(argv)
+      if (resized.exitCode !== 0) return failure(argv[0]!, resized)
+      const moved = await exec(['mv', part, small])
+      return moved.exitCode === 0 ? { path: small } : failure('mv', moved)
+    } catch (error) {
+      if (!(error instanceof MissingCommand)) throw error
+    }
+  }
+  return { error: 'too large to send to this terminal without magick or sips on PATH to shrink it' }
+}
 
 export async function convertToPng(exec: Exec, from: string, to: string): Promise<{ error: string } | undefined> {
   for (const argv of CONVERTERS(from, to)) {
