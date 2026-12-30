@@ -7,7 +7,7 @@ terminal transcript, using the kitty graphics protocol.
 
 ## Quick start
 
-You need Claude Code 2.1.337 or later with mods (function-hook plugins) enabled, running in kitty
+You need Claude Code 2.1.345 or later with mods (function-hook plugins) enabled, running in kitty
 0.28 or later or in Ghostty. Another terminal that supports the kitty graphics protocol, or tmux,
 needs a little setup; see [Terminal support](#terminal-support).
 
@@ -133,7 +133,7 @@ Set these with `/config` or `claude plugin configure figures`.
 | `max_rows`            | `30`          | Tallest a picture may be, in cells, before it is grown for legibility                                                                                                                                      |
 | `tool_image_max_rows` | `12`          | Tallest a tool-result thumbnail may be, in cells                                                                                                                                                           |
 | `cell_width_px`       | `8`           | Assumed width of one terminal cell, in the pixels a diagram is laid out in                                                                                                                                 |
-| `cell_aspect`         | `2.1`         | Assumed height-to-width ratio of one terminal cell                                                                                                                                                         |
+| `cell_aspect`         | `2.1`         | Height-to-width ratio of one terminal cell, where the terminal does not report it                                                                                                                          |
 
 `renderers` chooses and orders the programs that draw each language. The ids are `mmdr`, `mmdc`,
 and `pele` (mermaid), `dot`, `d2`, `svg`, and `mathjax`. If the list names any renderer of a
@@ -143,8 +143,10 @@ that names no renderer is reported when a session starts.
 
 ## Limitations
 
-- Mods are not told the terminal's cell size in pixels, so a picture's size in cells is estimated
-  from `cell_width_px` and `cell_aspect`. Adjust them if pictures look stretched.
+- Where the terminal does not report its cell size, as in tmux, a picture's shape in cells is
+  estimated from `cell_aspect`. Adjust it if pictures have blank margins or look stretched there. The
+  scale a picture is drawn at always follows `cell_width_px`, since the size a terminal reports is in
+  the display's own pixels, which are smaller than a diagram's on a high-density display.
 - Mods cannot read the terminal's background color, so `theme=auto` follows Claude Code's own
   theme (`/config`): its `light` variants get light pictures, and the others dark ones. When
   Claude Code's theme is itself `auto`, its resolved value is not exposed; the plugin then reads

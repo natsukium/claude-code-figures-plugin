@@ -10,7 +10,7 @@ export const LEGIBLE_SCALE = 0.6
 const KITTY_MAX = 255
 
 // The terminal scales the picture to fill the box it is given, so the box has
-// to carry the picture's aspect ratio, measured in cells of the assumed size.
+// to carry the picture's aspect ratio, measured in cells.
 export function fitCells(natural: Size, cell: Cell, caps: Viewport): { columns: number; rows: number } {
   const ratio = natural.height / natural.width / cell.cellAspect
   let columns = Math.min(caps.columns, Math.ceil(natural.width / cell.cellWidthPx))

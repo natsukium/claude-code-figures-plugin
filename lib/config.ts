@@ -30,3 +30,11 @@ export function parseConfig(options: Record<string, unknown>): Config {
       .filter((id) => id !== ''),
   }
 }
+
+/**
+ * The options with the cell's shape as the terminal reported it, where it did.
+ * Its width is not taken: it counts the display's pixels, which on a
+ * high-density display are smaller than the CSS pixels diagrams are laid out in.
+ */
+export const withCellPixels = (config: Config, cell: { width: number; height: number } | undefined): Config =>
+  cell !== undefined && cell.width > 0 && cell.height > 0 ? { ...config, cellAspect: cell.height / cell.width } : config

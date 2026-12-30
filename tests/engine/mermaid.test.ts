@@ -175,3 +175,12 @@ test(
     expect(await ui.find({ text: /not found/ })).toBeUndefined()
   },
 )
+
+test("a diagram takes its shape from the cell size the terminal reports, over the cell_aspect option's", async ($, on) => {
+  stubWorld(on, { cellPixels: { width: 10, height: 30 } })
+
+  const ui = await mountReply($)
+
+  // 800x200 at 1x in 8px columns; a cell three times as high as wide needs 100 / 4 / 3 rows.
+  expect((await ui.find({ type: 'Image' }))?.props).toMatchObject({ columns: 100, rows: 8 })
+})

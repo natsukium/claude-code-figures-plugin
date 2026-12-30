@@ -47,6 +47,7 @@ const fakeIo = (missing: string[] = [], stdout: Record<string, string> = {}, wor
     write: async (path) => void writes.push(path),
     tmpdir: async () => '/tmp',
     hasBuiltinThumbnails: async () => false,
+    cellPixels: async () => undefined,
     colorfgbg: async () => undefined,
     claudeTheme: async () => 'dark',
     messages: async () => [],

@@ -194,6 +194,7 @@ class Session {
         return '/tmp'
       },
       hasBuiltinThumbnails: async () => false,
+      cellPixels: async () => undefined,
       colorfgbg: async () => undefined,
       claudeTheme: async () => 'dark',
       messages: async () => [],

@@ -1,9 +1,12 @@
+import { type Config, withCellPixels } from '../../lib/config'
 import { type Figures, type ToolCall, blocksOf, renderBlocks, renderImages } from '../figures'
 import type { Io } from '../io'
 import type { Viewport } from '../../lib/layout'
 import type { Outcome } from '../pipeline/index'
 import { type RowViewport, type TerminalElements, pictures } from './pictures'
 import { fullSize, thumbnailSize } from './placements'
+
+const sized = async (io: Io, config: Config) => withCellPixels(config, await io.cellPixels())
 
 // Each returns the pictures to draw under the engine's own row, or undefined
 // to leave the row alone.
@@ -15,7 +18,7 @@ export async function replyPictures(io: Io, figures: Figures, el: TerminalElemen
   return pictures(
     el,
     outcomes,
-    fullSize(figures.config),
+    fullSize(await sized(io, figures.config)),
     viewport,
     blocks.map((b) => b.lang),
   )
@@ -31,7 +34,7 @@ export async function toolUsePictures(
   if (!figures.config.toolImages) return undefined
   const outcomes = await renderImages(io, figures, call, viewport.isFullscreen)
   if (outcomes.length === 0) return undefined
-  return pictures(el, outcomes, fullSize(figures.config), viewport, call.tool)
+  return pictures(el, outcomes, fullSize(await sized(io, figures.config)), viewport, call.tool)
 }
 
 // A collapsed group draws one count line and no ToolUse rows, so its
@@ -58,5 +61,5 @@ export async function toolGroupPictures(
   )
   const outcomes = perCall.flat()
   if (outcomes.length === 0) return undefined
-  return pictures(el, outcomes, thumbnailSize(figures.config), viewport, 'image')
+  return pictures(el, outcomes, thumbnailSize(await sized(io, figures.config)), viewport, 'image')
 }
