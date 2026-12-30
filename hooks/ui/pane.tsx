@@ -8,6 +8,7 @@ import { LEGIBLE_SCALE, pane, stripWindow, type Viewport } from '../../lib/layou
 import { MissingCommand, execWith } from '../pipeline/exec'
 import type { Outcome } from '../pipeline/index'
 import { fullSize, thumbnailSize } from './placements'
+import { TREE_BYTES, sourcesOf } from './sources'
 
 export const PANE = 'figures'
 const GALLERY_SIZE = 30
@@ -153,6 +154,10 @@ export async function drawPane(
     columns: props.bodyColumns,
     rows: hasStrip ? bodyRows - STRIP_ROWS : bodyRows,
   })
+  // The strip's thumbnails are small, so the picture itself gets most of what
+  // one tree may hold.
+  const forStrip = hasStrip ? TREE_BYTES / 4 : 0
+  const [sent] = await sourcesOf(io, [{ path: item.path, columns }], config.cellWidthPx, TREE_BYTES - forStrip)
   return (
     <Box flexDirection="column">
       <Box>
@@ -169,32 +174,49 @@ export async function drawPane(
           {index + 1}/{list.length} {item.label}
         </Text>
       </Box>
-      <Image source={{ file: item.path, format: 'png' }} columns={columns} rows={rows} alt={`[${item.label}]`} />
-      {hasStrip ? strip({ Box, Button, Image, Text }, list, index, props.bodyColumns, config, selection) : null}
+      {sent && 'source' in sent ? (
+        <Image source={sent.source} columns={columns} rows={rows} alt={`[${item.label}]`} />
+      ) : (
+        <Text dimColor>
+          [{item.label}] {sent?.problem.split('\n')[0]}
+        </Text>
+      )}
+      {hasStrip
+        ? await strip(io, { Box, Button, Image, Text }, list, index, props.bodyColumns, config, selection, forStrip)
+        : null}
     </Box>
   )
 }
 
-function strip(
+async function strip(
+  io: Io,
   { Box, Button, Image, Text }: PaneElements,
   list: GalleryItem[],
   index: number,
   room: number,
   config: Config,
   selection: Selection,
+  budget: number,
 ) {
   const thumbs = list.map((item) => pane(item, config, THUMB))
   // The terminal keeps a card's left column for its focus bar.
   const widths = thumbs.map((thumb, i) => Math.max(thumb.columns, String(i + 1).length) + 1)
   const { start, end } = stripWindow(widths, index, room, 1)
+  const sources = await sourcesOf(
+    io,
+    list.slice(start, end).map(({ path }, offset) => ({ path, columns: thumbs[start + offset]!.columns })),
+    config.cellWidthPx,
+    budget,
+  )
   return (
     <Box marginTop={1} columnGap={1}>
       {list.slice(start, end).map((item, offset) => {
         const i = start + offset
+        const sent = sources[offset]!
         return (
           <Button key={`thumb-${i}`} label={`${i + 1} ${item.label}`} plain onPress={() => selection.set(i)}>
             <Box flexDirection="column" height={THUMB.rows + 1} justifyContent="flex-end">
-              <Image source={{ file: item.path, format: 'png' }} {...thumbs[i]!} alt={`[${i + 1}]`} />
+              {'source' in sent ? <Image source={sent.source} {...thumbs[i]!} alt={`[${i + 1}]`} /> : null}
               <Text bold={i === index} dimColor={i !== index}>
                 {i + 1}
               </Text>

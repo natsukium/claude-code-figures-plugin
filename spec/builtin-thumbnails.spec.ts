@@ -1,6 +1,19 @@
 import { expect, test } from 'vitest'
 
-import { hasBuiltinThumbnails } from '../lib/builtin-thumbnails'
+import { type ThumbnailEnv, hasBuiltinThumbnails as decide } from '../lib/builtin-thumbnails'
+import type { TerminalEnv } from '../lib/terminal'
+
+const KITTY: TerminalEnv = {
+  TMUX: '',
+  SSH_CONNECTION: '',
+  TERM_PROGRAM: '',
+  TERM_PROGRAM_VERSION: '',
+  LC_TERMINAL: '',
+  LC_TERMINAL_VERSION: '',
+}
+
+const hasBuiltinThumbnails = (version: string, env: ThumbnailEnv, terminal: Partial<TerminalEnv> = {}) =>
+  decide(version, env, { ...KITTY, ...terminal })
 
 test.each([
   ['2.1.345', false],
@@ -58,4 +71,16 @@ test('an empty CLAUDE_CODE_IMAGE_THUMBNAILS counts as unset', () => {
 
 test('CLAUDE_CODE_IMAGE_THUMBNAILS=1 does not bring them to a version that lacks them', () => {
   expect(hasBuiltinThumbnails('2.1.345', { CLAUDE_CODE_IMAGE_THUMBNAILS: '1' })).toBe(false)
+})
+
+test.each([
+  ['2.1.354', '3.7.9', '', true],
+  ['2.1.354', '3.10.0', '', true],
+  ['2.1.354', '3.7.8', '', false],
+  ['2.1.353', '3.7.9', '', false],
+  ['2.1.354', '3.7.9', '/tmp/tmux-1000/default,1,0', false],
+])('Claude Code %s in iTerm2 %s with TMUX=%j has its own thumbnails: %s', (version, iTerm, tmux, expected) => {
+  const terminal = { LC_TERMINAL: 'iTerm2', LC_TERMINAL_VERSION: iTerm, TMUX: tmux }
+  expect(hasBuiltinThumbnails(version, {}, terminal)).toBe(expected)
+  expect(hasBuiltinThumbnails(version, { CLAUDE_CODE_IMAGE_THUMBNAILS: '1' }, terminal)).toBe(expected)
 })

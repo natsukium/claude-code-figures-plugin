@@ -6,6 +6,7 @@ import { parseConfig } from '../lib/config'
 import type { Figures } from './figures'
 import type { Io } from './io'
 import { Memo } from '../lib/memo'
+import { type TerminalEnv, readsFiles } from '../lib/terminal'
 import { cacheDir, expire } from './pipeline/cache'
 import { Pipeline } from './pipeline/index'
 import { createRegistry } from './renderers/index'
@@ -42,16 +43,31 @@ async function thumbnailEnv($: EngineInterface): Promise<Required<ThumbnailEnv>>
   }
 }
 
+async function terminalEnv($: EngineInterface): Promise<TerminalEnv> {
+  return {
+    TMUX: (await $.env.get('TMUX')) ?? '',
+    SSH_CONNECTION: (await $.env.get('SSH_CONNECTION')) ?? '',
+    TERM_PROGRAM: (await $.env.get('TERM_PROGRAM')) ?? '',
+    TERM_PROGRAM_VERSION: (await $.env.get('TERM_PROGRAM_VERSION')) ?? '',
+    LC_TERMINAL: (await $.env.get('LC_TERMINAL')) ?? '',
+    LC_TERMINAL_VERSION: (await $.env.get('LC_TERMINAL_VERSION')) ?? '',
+  }
+}
+
 function ioOf($: EngineInterface, signal: AbortSignal): Io {
   return {
     run: (argv, init) => $.process.run(argv, init),
     exists: (path) => $.fs.exists(path),
     readText: (path) => $.fs.read(path),
-    readBase64: async (path) => (await $.fs.read(path, { as: 'bytes' })).base64,
+    readBase64: async (path, length) =>
+      (await $.fs.read(path, length === undefined ? { as: 'bytes' } : { as: 'bytes', length })).base64,
+    fileSize: async (path) => ((await $.fs.exists(path)) ? (await $.fs.stat(path)).size : undefined),
     write: (path, text) => $.fs.write(path, text),
     tmpdir: () => $.env.get('TMPDIR'),
-    hasBuiltinThumbnails: async () => hasBuiltinThumbnails((await $.session.version()).version, await thumbnailEnv($)),
     cellPixels: async () => (await $.state.get({ plugin: 'engine', key: 'cellPixels' })).value,
+    hasBuiltinThumbnails: async () =>
+      hasBuiltinThumbnails((await $.session.version()).version, await thumbnailEnv($), await terminalEnv($)),
+    terminalReadsFiles: async () => readsFiles(await terminalEnv($)),
     colorfgbg: () => $.env.get('COLORFGBG'),
     claudeTheme: async () => (await $.config.list()).find((row) => row.key === 'theme')?.value,
     messages: () => $.session.messages(),
@@ -143,7 +159,7 @@ export const register: Register = (on, options) => {
 async function under<Row extends RenderChildren>(
   { Box }: TerminalElements,
   row: () => Promise<Row>,
-  drawn: ReturnType<typeof pictures> | undefined,
+  drawn: Awaited<ReturnType<typeof pictures>> | undefined,
 ) {
   if (drawn === undefined) return row()
   return (

@@ -16,6 +16,7 @@ export async function replyPictures(io: Io, figures: Figures, el: TerminalElemen
   if (blocks.length === 0) return undefined
   const outcomes = await renderBlocks(io, figures, blocks)
   return pictures(
+    io,
     el,
     outcomes,
     fullSize(await sized(io, figures.config)),
@@ -34,7 +35,7 @@ export async function toolUsePictures(
   if (!figures.config.toolImages) return undefined
   const outcomes = await renderImages(io, figures, call, viewport.isFullscreen)
   if (outcomes.length === 0) return undefined
-  return pictures(el, outcomes, fullSize(await sized(io, figures.config)), viewport, call.tool)
+  return pictures(io, el, outcomes, fullSize(await sized(io, figures.config)), viewport, call.tool)
 }
 
 // A collapsed group draws one count line and no ToolUse rows, so its
@@ -61,5 +62,5 @@ export async function toolGroupPictures(
   )
   const outcomes = perCall.flat()
   if (outcomes.length === 0) return undefined
-  return pictures(el, outcomes, thumbnailSize(await sized(io, figures.config)), viewport, 'image')
+  return pictures(io, el, outcomes, thumbnailSize(await sized(io, figures.config)), viewport, 'image')
 }

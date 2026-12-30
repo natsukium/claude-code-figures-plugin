@@ -1,4 +1,9 @@
+import { type TerminalEnv, iTermVersion } from './terminal'
+
 const FIRST_VERSION = [2, 1, 346] as const
+// In iTerm2 they came later, and only outside tmux.
+const FIRST_VERSION_IN_ITERM = [2, 1, 354] as const
+const FIRST_ITERM = [3, 7, 9] as const
 
 const isOn = (value: string | undefined) => /^(1|true|yes|on)$/i.test(value?.trim() ?? '')
 const isOff = (value: string | undefined) => /^(0|false|no|off)$/i.test(value?.trim() ?? '')
@@ -42,8 +47,13 @@ function isAtLeast(version: string, minimum: readonly number[]): boolean {
  * fullscreen. The engine does not say, so this follows the settings that
  * decide it; CLAUDE_CODE_IMAGE_THUMBNAILS overrides them there and here alike.
  */
-export function hasBuiltinThumbnails(version: string, env: ThumbnailEnv): boolean {
-  if (!isAtLeast(version, FIRST_VERSION)) return false
+export function hasBuiltinThumbnails(version: string, env: ThumbnailEnv, terminal: TerminalEnv): boolean {
+  const iTerm = iTermVersion(terminal)
+  if (iTerm === undefined) {
+    if (!isAtLeast(version, FIRST_VERSION)) return false
+  } else if (terminal.TMUX || !isAtLeast(version, FIRST_VERSION_IN_ITERM) || !isAtLeast(iTerm, FIRST_ITERM)) {
+    return false
+  }
   if (isOn(env.CLAUDE_CODE_IMAGE_THUMBNAILS)) return true
   if (isOff(env.CLAUDE_CODE_IMAGE_THUMBNAILS)) return false
   if (!isOn(env.CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST) && PROVIDERS.some((name) => isOn(env[name]))) return false

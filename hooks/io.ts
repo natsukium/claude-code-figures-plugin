@@ -11,7 +11,10 @@ export type Io = {
   run(argv: string[], init: { stdin: string; timeoutMs: number }): Promise<RunResult>
   exists(path: string): Promise<boolean>
   readText(path: string): Promise<string>
-  readBase64(path: string): Promise<string>
+  /** The file's bytes, or its first `length`; rejects for more than 4 MiB. */
+  readBase64(path: string, length?: number): Promise<string>
+  /** Undefined for a missing file. */
+  fileSize(path: string): Promise<number | undefined>
   write(path: string, text: string): Promise<void>
   tmpdir(): Promise<string | undefined>
   /** Whether Claude Code draws its own thumbnails of tool images in fullscreen. */
@@ -22,6 +25,8 @@ export type Io = {
    * only one with a picture to place should.
    */
   cellPixels(): Promise<{ width: number; height: number } | undefined>
+  /** Whether the terminal can open a picture by its path on this machine. */
+  terminalReadsFiles(): Promise<boolean>
   /** The terminal's `fg;bg` colors, where it exports them. */
   colorfgbg(): Promise<string | undefined>
   /** Claude Code's own `theme` setting. */

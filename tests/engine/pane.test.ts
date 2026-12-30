@@ -1,7 +1,7 @@
 import type { On, PromptOrigin, SessionMessage } from 'claude-code'
 import { expect, test, type Engine } from 'claude-code/testing'
 
-import { fence, missing, PNG_400x1600, readImage, stubWorld } from './support'
+import { fence, missing, PNG_1600x400, PNG_400x1600, readImage, stubWorld } from './support'
 
 const transcript: SessionMessage[] = [
   { role: 'user', text: 'draw it', toolUses: [] },
@@ -393,4 +393,15 @@ test('the figures pane shapes its picture by the cell size the terminal reports'
   const ui = await mountPane($)
 
   expect((await ui.find({ type: 'Image' }))?.props).toMatchObject({ columns: 100, rows: 8 })
+})
+
+test('inside tmux, the figures pane sends its picture and thumbnails as bytes', async ($, on) => {
+  stubWorld(on, { env: { TMUX: '/tmp/tmux-1000/default,1,0' }, exists: () => true })
+  stubTranscript(on, transcript)
+
+  const ui = await mountPane($, 'full', 40)
+
+  const images = await ui.findAll({ type: 'Image' })
+  expect(images).toHaveLength(3)
+  for (const image of images) expect(image.props).toMatchObject({ source: { png: PNG_1600x400 } })
 })

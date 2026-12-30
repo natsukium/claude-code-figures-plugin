@@ -46,6 +46,8 @@ export type Stubs = {
   cellPixels?: { width: number; height: number }
   png?: string
   exists?: (path: string) => boolean
+  /** File sizes in bytes; every file is there and 1 byte long unless this says otherwise. */
+  size?: (path: string) => number
   respond?: Respond
   read?: (path: string) => { value: { base64: string } | string } | { deny: string }
 }
@@ -72,6 +74,9 @@ export function stubWorld(on: On, stubs: Stubs = {}) {
     return { value: undefined }
   })
   on('fs.exists', async (_, e) => ({ value: stubs.exists?.(e.path) ?? false }))
+  on('fs.stat', async (_, e) => ({
+    value: { kind: 'file', size: stubs.size?.(e.path) ?? 1, mtimeMs: 0, isLink: false, version: 1 },
+  }))
   on('fs.read', async (_, e) => stubs.read?.(e.path) ?? { value: { base64: png } })
   on('process.run', async (_, e) => {
     runs.push([...e.argv])
